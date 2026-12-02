@@ -1,6 +1,6 @@
 # Beslutningslogg (ADR)
 
-Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges til nederst med neste nummer. Alle under er tatt **2. desember 2026** sammen med Ingve (status: akseptert, med mindre annet er sagt).
+Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges til nederst med neste nummer. ADR-001 til ADR-011 er tatt **2. desember 2026** sammen med Ingve (status: akseptert, med mindre annet er sagt).
 
 ## ADR-001: Spotify droppes; eget musikkarkiv
 - **Kontekst:** Ønske om BPM, drops og stemning fra Spotify.
@@ -46,8 +46,13 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 ## ADR-011: Ett program, tekniker-modus
 - **Beslutning:** Operator-UI har svært få innstillinger; avansert ligger bak passord (tekniker-modus).
 
+## ADR-012: Programlisens GPL-3.0-or-later
+- **Kontekst:** Programlisensen var ikke valgt. Rubber Band er GPL og skal følge med programmet.
+- **Beslutning:** Nordlys lisensieres under GPL-3.0-or-later. Tatt 2026-12-03.
+- **Begrunnelse:** Prosjektet skal forbli åpent for alltid, og lisensen er forenlig med Rubber Band (GPL), som følger med.
+- **Konsekvenser:** Full lisensetekst ligger i `LICENSE` i rota. Rubber Band kan distribueres sammen med programmet.
+
 ## Åpne beslutninger (ikke tatt)
-- Programlisens (README: TODO for Ingve).
 - Lydbackend: miniaudio vs. sounddevice.
 - UI-rammeverk, API-server-bibliotek.
 - Tonearts-algoritme uten Essentia.

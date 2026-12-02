@@ -176,25 +176,24 @@ Ingenting her er målt. Tallene er utgangspunkt for måling i fase 2–3.
 
 - Arkivet MÅ være lovlig anskaffet. Lagre analysedata, ikke lydfiler.
 - Spotifys vilkår forbyr analyse av strømmet lyd og videresalg av API-data; derfor ikke brukt.
-- Programmets egen lisens er **ikke valgt** (se README, DECISIONS).
-- Bruk av Rubber Band (GPL / kommersiell) påvirker lisensvalget.
+- Programmets egen lisens er **GPL-3.0-or-later** (se README og ADR-012 i DECISIONS).
+- Rubber Band (GPL) er forenlig med programlisensen og kan følge med.
 
 ## 12. Åpne spørsmål
 
-1. **Lisens for programmet** (åpen kildekode eller kommersiell? påvirker Rubber Band).
-2. **Latensmål** må måles (se pkt. 10).
-3. Maks strobe-frekvens og regelkrav for publikum.
-4. Hvilke lamper og DMX-grensesnitt har Ingve (ikke avklart i samtalen)?
-5. Kun privat/undervisning, eller salg senere?
-6. Hvilke sjangre spilles mest (påvirker scener og analyse)?
-7. Hvor stort er arkivet og i hvilket format?
-8. GPU: har Ingves utviklingsmaskin NVIDIA? (spørsmålet ble stilt, ikke besvart.)
-9. UI-språk.
-10. Lisens/pakking av OFL-data og GDTF-profiler som følger med.
-11. Autentisering av web-remote.
-12. Failsafe-oppførsel ved motorkrasj.
-13. Spesifikke åpne punkter i kartleggingen merket `?` (f.eks. MVR-støtte i QLC+, enkelte funksjoner i lukkede programmer) er ikke bekreftet.
-14. Hva er "sjangertilpasning" i detalj: skal regissøren velge palett/stil per sjanger?
+1. **Latensmål** må måles (se pkt. 10).
+2. Maks strobe-frekvens og regelkrav for publikum.
+3. Hvilke lamper og DMX-grensesnitt har Ingve (ikke avklart i samtalen)?
+4. Kun privat/undervisning, eller salg senere?
+5. Hvilke sjangre spilles mest (påvirker scener og analyse)?
+6. Hvor stort er arkivet og i hvilket format?
+7. GPU: har Ingves utviklingsmaskin NVIDIA? (spørsmålet ble stilt, ikke besvart.)
+8. UI-språk.
+9. Lisens/pakking av OFL-data og GDTF-profiler som følger med.
+10. Autentisering av web-remote.
+11. Failsafe-oppførsel ved motorkrasj.
+12. Spesifikke åpne punkter i kartleggingen merket `?` (f.eks. MVR-støtte i QLC+, enkelte funksjoner i lukkede programmer) er ikke bekreftet.
+13. Hva er "sjangertilpasning" i detalj: skal regissøren velge palett/stil per sjanger?
 
 ## Kilder
 

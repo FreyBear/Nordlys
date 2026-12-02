@@ -39,7 +39,7 @@ Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Se AGE
 
 ## Lisens
 
-> **TODO (Ingve): velg lisens.** Ingen lisens er valgt. Valget påvirker blant annet Rubber Band (GPL eller kommersiell lisens) og om programmet kan selges senere. Se DECISIONS.md, åpne spørsmål. Til du har valgt, er alle rettigheter forbeholdt, og det finnes ingen `LICENSE`-fil.
+Nordlys er lisensiert under GPL-3.0-or-later. Se [LICENSE](LICENSE).
 
 ## Åpne spørsmål
 
