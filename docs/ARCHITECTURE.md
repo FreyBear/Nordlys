@@ -102,8 +102,8 @@ Se pkt. 4. In-process pub/sub (asyncio) + brokere til OSC og WebSocket.
 
 ## 3. Frontend (shell)
 
-- Tauri (Rust) + web-UI i TypeScript (strict). Rammeverk er ikke valgt `[?]` (React/Svelte/Solid; beslutning kreves).
-- 3D-planlegger og forhåndsvisning med **Three.js**; arbeider mot samme rigg- og DMX-data som engine.
+- Tauri (Rust) + web-UI i Svelte 5 og TypeScript (strict), med Vite. Se ADR-015.
+- 3D-planlegger og live simulator med **Three.js**. Simulatoren tegner stråler, farger, bevegelse og strobe fra samme DMX-utgang som sendes til lampene, slik at et show kan prøves med musikk uten maskinvare (SPEC M1.12).
 - To UI-moduser: **Operator** (få kontroller) og **Technician** (bak passord).
 - Web-remote: lettvekts side servert av engine for nettbrett/mobil.
 
@@ -185,7 +185,7 @@ Regler:
 ## 7. Bygg, test og CI
 
 - **Utvikling:** Linux. 
-- **GitHub Actions** (`.github/workflows/ci.yml`): matrise `ubuntu-latest`, `windows-latest` og `macos-latest`. Fase 0 kjører ruff, mypy og pytest for motoren, og et hello-bygg av Tauri-skallet uten installasjonspakke (`tauri build --no-bundle`). Ekstra `analysis` (`torch`, `demucs`, `beat-this`) installeres ikke. Frontend-testrammeverk, PyInstaller-sidecar og OS-installasjonspakker kommer i senere faser.
+- **GitHub Actions** (`.github/workflows/ci.yml`): matrise `ubuntu-latest`, `windows-latest` og `macos-latest`. Fase 0 kjører ruff, mypy og pytest for motoren, og for skallet Vitest, `svelte-check` og et hello-bygg uten installasjonspakke (`tauri build --no-bundle`). Ekstra `analysis` (`torch`, `demucs`, `beat-this`) installeres ikke. PyInstaller-sidecar og OS-installasjonspakker kommer i senere faser.
 - **Docker:** kun for (a) **batch-analyse** av store arkiv uten lyd/skjerm og (b) **CI/bygg-miljø**. Ikke for selve programmet, fordi det trenger direkte tilgang til lyd, USB, nettverk, GPU og vindu, og må installeres med én fil.
 - Lyd/DMX-tester kjøres mot `NullOutput`/virtuelle backends i CI.
 
@@ -219,7 +219,6 @@ Lisenser er hentet fra rapportene og skal **verifiseres mot kilden** før først
 
 - miniaudio vs. sounddevice (latenstest).
 - API-server: `websockets` vs. FastAPI.
-- UI-rammeverk (React/Svelte/Solid; fase 0 tar ikke valget, ADR-015).
 - Sikring av localhost-API og web-remote.
 - Lagringsformat for beat-/energidata.
 - Horisont og oppdateringsrate for hendelser.

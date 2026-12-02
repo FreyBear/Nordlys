@@ -12,7 +12,7 @@ Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Li
 
 ## 2. Working rules
 - Make **small, focused changes**: one concern per commit/PR.
-- **Tests are required** for new behaviour: `pytest` for the engine, a frontend test runner for the UI (TODO: pick, record in DECISIONS.md).
+- **Tests are required** for new behaviour: `pytest` for the engine, Vitest for the UI (ADR-015).
 - Do not invent facts, versions, benchmarks or license terms. If unsure, mark `TODO` / `[?]` and ask.
 - Latency/performance numbers in docs are **goals to be measured**; never present them as measured.
 - When you make an architectural choice (library, protocol, schema, storage), **add an ADR to `docs/DECISIONS.md`** in the same change.
@@ -28,7 +28,7 @@ Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Li
 
 **TypeScript (UI)**
 - `strict` mode on. No `any` without a comment explaining why.
-- Three.js for 3D. UI framework: **not chosen yet** (see open decisions).
+- Three.js for 3D. UI framework: **Svelte 5** with Vite (ADR-015).
 
 **Naming:** the engine project lives in `engine/` (src layout). The import package is `nordlys_engine` (distribution name `nordlys-engine`). Modules: library, analysis, audio, transitions, selector, timeline, director, fixtures, dmx, control, api, platform. See ADR-013.
 
@@ -70,10 +70,11 @@ Python commands assume the virtualenv is active. Do not install the `analysis` e
 - Lint/format: `cd engine && ruff check .` and `cd engine && ruff format --check .`. Apply with `ruff format .`.
 - Typecheck: `cd engine && mypy` (basic mode, not `--strict`).
 - Run UI dev: `cd app && npm install && npm run tauri dev`. Needs the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) (Rust, and WebKitGTK on Linux).
+- UI typecheck: `cd app && npm run check` (`svelte-check`, TypeScript strict).
+- Frontend tests: `cd app && npm test` (Vitest).
 - UI hello build: `cd app && npm run tauri build -- --no-bundle`.
-- Frontend tests: `TODO` (runner not chosen; do not pick one without an ADR).
 - Batch analysis (Docker): `TODO`.
 - Build installers: `TODO` (Phase 6).
 
 ## 9. Open items (do not decide silently)
-Audio backend (miniaudio vs sounddevice); UI framework; API server library; key-detection method without Essentia; strobe limit value; failsafe behaviour; hardware (fixtures, DMX interface, GPU); UI language. See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.
+Audio backend (miniaudio vs sounddevice); API server library; key-detection method without Essentia; strobe limit value; failsafe behaviour; hardware (fixtures, DMX interface, GPU); UI language. See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.

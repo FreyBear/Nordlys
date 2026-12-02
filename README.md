@@ -64,13 +64,15 @@ pytest
 
 `ruff format .` skriver om formateringen. Linjelengde er 100 (fortsatt ubekreftet, se AGENTS.md).
 
-### Skall (Tauri 2, vanilla TypeScript)
+### Skall (Tauri 2, Svelte 5)
 
-UI-rammeverk er ikke valgt. Skallet er den offisielle vanilla-ts-malen, med `strict`. Forutsetninger (Rust, og på Linux WebKitGTK) står i [Tauri sine prerequisites](https://v2.tauri.app/start/prerequisites/).
+Svelte 5, TypeScript `strict` og Vite (ADR-015). Forutsetninger (Rust, og på Linux WebKitGTK) står i [Tauri sine prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 cd app
 npm install
+npm run check
+npm test
 npm run tauri dev
 ```
 
@@ -80,7 +82,7 @@ Hello-bygg uten installasjonspakke:
 npm run tauri build -- --no-bundle
 ```
 
-Frontend-tester og installasjonsfiler er ikke satt opp ennå.
+Installasjonsfiler er ikke satt opp ennå.
 
 ## Lisens
 

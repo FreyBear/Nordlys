@@ -64,15 +64,14 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 - **Begrunnelse:** pip og npm finnes på GitHub-runnerne for alle tre OS uten ekstra bootstrap. mypy installeres med samme pip-kall som pytest og ruff. Pyright ville trukket Node inn i motoren uten gevinst i et tomt skjelett.
 - **Konsekvenser:** Kommandoene i README og AGENTS.md bruker pip og npm. uv kan vurderes senere. `analysis`-ekstraet er ikke prøvekjørt; om `demucs` og `beat-this` lar seg installere sammen, avklares i fase 1.
 
-## ADR-015: Fase 0-skall er vanilla TypeScript
-- **Kontekst:** Skallet skal være Tauri v2 og TypeScript med `strict`. UI-rammeverk (React, Svelte eller Solid) er en åpen beslutning og skal ikke tas uten eieren.
-- **Beslutning:** `app/` er den offisielle `vanilla-ts`-malen fra create-tauri-app (Tauri 2), uten UI-rammeverk. Vinduet viser bare at skallet finnes. Ingen WebSocket mot motoren i denne fasen. Bundle-id er `app.nordlys.desktop` inntil eieren velger en ekte.
-- **Begrunnelse:** Malen bygger likt på Windows, macOS og Linux og låser ikke rammeverk. API-bibliotek for WebSocket (`websockets` eller FastAPI) er også åpent, så status fra motoren er ikke koblet på.
-- **Konsekvenser:** UI-rammeverk står fortsatt åpent. Når det velges, byttes frontenden i `app/` ut. CI kjører `tauri build --no-bundle`, ikke installasjonspakker (fase 6) og ikke PyInstaller-sidecar.
+## ADR-015: UI-rammeverk er Svelte 5
+- **Kontekst:** Skallet er Tauri v2 med TypeScript `strict`. Rammeverk (React, Svelte eller Solid) var åpent. Fase 0 startet med vanilla TypeScript som plassholder.
+- **Beslutning:** UI-et skrives i Svelte 5 med TypeScript (`strict`) og Vite. Tatt 2026-12-03. Ingve valgte Svelte. Frontend-tester kjøres med Vitest.
+- **Begrunnelse:** Svelte er lett, raskt og enkelt å lære, også for studenter. Det fungerer godt med Tauri og Three.js.
+- **Konsekvenser:** `app/` er et Svelte 5 + Vite-prosjekt. UI-rammeverk er ikke lenger et åpent spørsmål. Ingen WebSocket mot motoren i fase 0. Bundle-id er fortsatt `app.nordlys.desktop` inntil eieren velger en ekte. CI kjører Vitest, `svelte-check` og `tauri build --no-bundle`, ikke installasjonspakker (fase 6) og ikke PyInstaller-sidecar.
 
 ## Åpne beslutninger (ikke tatt)
 - Lydbackend: miniaudio vs. sounddevice.
-- UI-rammeverk (React/Svelte/Solid). Fase 0-skallet er vanilla TypeScript og tar ikke valget (ADR-015).
 - API-server-bibliotek (`websockets` eller FastAPI).
 - Tonearts-algoritme uten Essentia.
 - Strobe-grense (verdi) og failsafe-oppførsel.

@@ -89,6 +89,12 @@ jobs:
         working-directory: app
         run: npm ci
 
+      - name: Check and test the shell
+        working-directory: app
+        run: |
+          npm run check
+          npm test
+
       - name: Build Tauri shell without installers
         working-directory: app
         run: npm run tauri build -- --no-bundle

@@ -1,16 +1,14 @@
-import { defineConfig } from "vite";
-// @ts-expect-error type error without @types/node package
+import { svelteTesting } from "@testing-library/svelte/vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import process from "node:process";
+import { defineConfig } from "vitest/config";
+
 const host = process.env.TAURI_DEV_HOST;
 
-// https://vite.dev/config/
-export default defineConfig(() => ({
-
-  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-  //
-  // 1. prevent Vite from obscuring rust errors
+// Vite options tailored for Tauri. The dev server port must match tauri.conf.json.
+export default defineConfig({
+  plugins: [svelte(), svelteTesting()],
   clearScreen: false,
-  // 2. tauri expects a fixed port, fail if that port is not available
   server: {
     port: 1420,
     strictPort: true,
@@ -23,8 +21,11 @@ export default defineConfig(() => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
       ignored: ["**/src-tauri/**"],
     },
   },
-}));
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.ts"],
+  },
+});

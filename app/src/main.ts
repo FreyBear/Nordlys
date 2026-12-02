@@ -1,13 +1,9 @@
-const ENGINE_STATUS = "Phase 0 shell. The engine is not connected.";
+import { mount } from "svelte";
+import App from "./App.svelte";
 
-function renderStatus(): void {
-  const status = document.querySelector<HTMLElement>("#engine-status");
-  if (status === null) {
-    return;
-  }
-  status.textContent = ENGINE_STATUS;
+const target = document.getElementById("app");
+if (target === null) {
+  throw new Error("Nordlys shell is missing #app");
 }
 
-window.addEventListener("DOMContentLoaded", () => {
-  renderStatus();
-});
+mount(App, { target });
