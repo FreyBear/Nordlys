@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+# Node
+node_modules/
+.vite/
+coverage/
+# Tauri / Rust
+target/
+src-tauri/target/
+src-tauri/gen/
+# Audio (never commit music)
+*.mp3
+*.flac
+*.wav
+*.ogg
+*.m4a
+*.aac
+*.aiff
+*.opus
+# Models / weights / caches
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.safetensors
+models/
+.cache/
+# Local data
+*.sqlite
+*.sqlite3
+*.db
+/library-data/
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.env

@@ -1,0 +1,64 @@
+# Veikart
+
+Sist oppdatert: 2. desember 2026. Mål: brukbar MVP raskt, og bygge det unike først. Anbefaling fra planleggingen: start med hendelsestidslinjen og analysen, fordi alt annet bygger på dem. Tidsanslag er bevisst utelatt (ikke avklart).
+
+## Fase 0: Repo og CI-skjelett
+**Mål:** tomt, men byggbart prosjekt på alle tre OS.
+- Mappestruktur (`engine/`, `app/` (Tauri), `docs/`, `tests/`), Python 3.12-prosjekt, ruff, pytest, TypeScript strict.
+- GitHub Actions-matrise (Windows/macOS/Linux): lint + tester + "hello"-bygg av Tauri med sidecar.
+**Akseptkriterier:** CI grønn på alle tre OS; `pytest` kjører; Tauri-app starter og viser status fra engine over WebSocket.
+
+## Fase 1: Analyseprototype (20–30 låter)
+**Mål:** bevise at beats, seksjoner og drops kan finnes pålitelig.
+- Pipeline: Beat This!, librosa, valgfri Demucs; egen struktur- og droplogikk; lagring i SQLite.
+- Enkel CLI + visualisering (plott av energi og markører).
+- Testsett på 20–30 låter (lagres utenfor repoet) med manuelt merkede fasitpunkter.
+**Akseptkriterier:** BPM/downbeats stemmer på manuelt kontrollert testsett; andel korrekt detekterte drops og build-ups måles og rapporteres (terskel avtales med Ingve etter første måling `[?]`); analyse gjenopptakbar; resultat reproduserbart.
+
+## Fase 2: Hendelsestidslinje + enkel spiller
+**Mål:** kjernen: spiller publiserer framtidshendelser.
+- Skjema `timeline/0.1`, intern buss, OSC + WebSocket ut.
+- Enkel egen spiller (ett dekk, spill/pause/seek) med masterklokke; valg av lydbackend etter latenstest.
+- Monitor-UI som viser hendelser.
+**Akseptkriterier:** `beat`, `bar`, `phrase`, `drop_in`, `energy` publiseres korrekt mot analysen; timing og latens **måles og dokumenteres** (mål i SPEC pkt. 10); dokumentert skjema.
+
+## Fase 3: DMX-ut, lampemodell, ~10 scener og DJ-knapper
+**Mål:** et første fungerende lysshow.
+- sACN/Art-Net, `NullOutput`/`PreviewOutput`, fixture-modell med evner, fallbacks og **sikkerhetsgrenser** (inkl. strobe).
+- Lamper fra OFL/GDTF; enkel manuell patch (uten 3D ennå).
+- Ca. 10 parametriske scener, regissør med fraseskifter, planlegging mot drop, antigjentakelse.
+- DJ-knapper (alle 12) i UI, web-remote og MIDI-mapping (minst grunnfunksjon).
+**Akseptkriterier:** show kjører mot ekte lamper eller simulator; strobe aldri over grensen (automatisk test); black/punch/blitz kan ikke bli stående på; scener fungerer på rigger med ulike evner (fallbacks testet); drop gir planlagt build-up og smell.
+
+## Fase 4: Overganger og neste-låt-nivåer
+**Mål:** profesjonell automiks.
+- To+ dekk, time-stretch, EQ; overgangstyper: beatmatchet crossfade, EQ/bass-swap, echo-out, cut on drop.
+- "Gå videre nå" med planlegging av beste overgangspunkt; planversjonering.
+- Nivåer: Safe, Steered, Exploratory, Manual.
+- Lysovergang følger låtovergang.
+**Akseptkriterier:** overganger ligger på fraseskifter; ingen hørbare klikk/feil (lyttetest av Ingve); "gå videre nå" gir overgang på neste gode punkt og oppdatert tidslinje; nivåene gir målbart ulike valg (enhetstester på selector).
+
+## Fase 5: 3D-planlegger og riggfeedback
+**Mål:** plassering, roller og tilbakemelding.
+- Three.js-scene, plassering/patch, MVR import/eksport (`pymvr`), GDTF/OFL-bibliotek.
+- Automatiske roller, tilbakemelding (symmetri, dekning, front, manglende evner, overlapp).
+- Forhåndsvisning drevet av `PreviewOutput`.
+**Akseptkriterier:** rigg kan lagres/åpnes som MVR og leses av minst ett annet program `[?]`; kjente testrigger gir forventede advarsler; forhåndsvisning stemmer med DMX-data.
+
+## Fase 6: Pakking og installasjonsfiler
+**Mål:** ett installerbart program per OS.
+- PyInstaller-sidecar, Tauri-bundles (`.msi/.exe`, `.dmg`, `.AppImage/.deb`), tekniker-modus med passord.
+- Offline lampebibliotek med; målt installasjonsstørrelse.
+**Akseptkriterier:** ren maskin per OS (minst Linux og ett av Windows) installerer og kjører uten ekstra oppsett; fungerer offline; GPU-fallback til CPU verifisert.
+
+## Senere
+- USB-DMX (Enttec m.fl., `pyftdi`) per OS.
+- Flere scener og stiler/sjangerprofiler.
+- Valgfri **Spotify/loopback-modus** (live-analyse, uten framtidsblikk).
+- Manuell korrigering av analyse, ekstern metadataberikelse.
+- Eventuell åpen standard for tidslinjeskjemaet.
+
+## Åpent
+- Lisensvalg (påvirker distribusjon).
+- Tidsplan og ressurser.
+- Terskler for detekteringskvalitet.
