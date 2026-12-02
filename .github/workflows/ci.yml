@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: engine (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install engine dev extra
+        run: python -m pip install -e "./engine[dev]"
+
+      - name: Refuse heavy analysis dependencies
+        run: |
+          python -c "import importlib.util, sys; names=('torch','demucs','beat_this'); found=[name for name in names if importlib.util.find_spec(name) is not None]; sys.exit('Phase 0 CI must not install: ' + ', '.join(found) if found else 0)"
+
+      - name: Ruff
+        working-directory: engine
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Mypy
+        working-directory: engine
+        run: mypy
+
+      - name: Pytest
+        working-directory: engine
+        run: pytest
+
+  shell:
+    name: shell (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Check and test the shell
+        working-directory: app
+        run: |
+          npm run check
+          npm test
+
+      - name: Build Tauri shell without installers
+        working-directory: app
+        run: npm run tauri build -- --no-bundle

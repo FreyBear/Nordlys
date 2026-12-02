@@ -44,7 +44,7 @@ flowchart LR
 
 ## 2. Engine-komponenter
 
-Foreslått Python-pakke `engine/` (navn er forslag):
+Python-prosjektet ligger i `engine/` med src-layout. Importpakken heter `nordlys_engine` (distribusjonsnavn `nordlys-engine`). Komponentene under er moduler i den pakken (ADR-013):
 
 | Komponent (pakke) | Ansvar | Hovedavhengigheter |
 |---|---|---|
@@ -102,8 +102,8 @@ Se pkt. 4. In-process pub/sub (asyncio) + brokere til OSC og WebSocket.
 
 ## 3. Frontend (shell)
 
-- Tauri (Rust) + web-UI i TypeScript (strict). Rammeverk er ikke valgt `[?]` (React/Svelte/Solid; beslutning kreves).
-- 3D-planlegger og forhåndsvisning med **Three.js**; arbeider mot samme rigg- og DMX-data som engine.
+- Tauri (Rust) + web-UI i Svelte 5 og TypeScript (strict), med Vite. Se ADR-015.
+- 3D-planlegger og live simulator med **Three.js**. Simulatoren tegner stråler, farger, bevegelse og strobe fra samme DMX-utgang som sendes til lampene, slik at et show kan prøves med musikk uten maskinvare (SPEC M1.12).
 - To UI-moduser: **Operator** (få kontroller) og **Technician** (bak passord).
 - Web-remote: lettvekts side servert av engine for nettbrett/mobil.
 
@@ -176,7 +176,7 @@ Regler:
 
 1. Filstier med `pathlib`; aldri hardkodede `/` eller `\`.
 2. Standardmapper via `platformdirs`.
-3. **Ingen OS-spesifikk kode utenfor `engine/platform/` (adaptere).** Alle OS-avhengige ting (lydbackend-valg, USB-rettigheter, MIDI-backend, autostart) går bak et grensesnitt med implementasjon per OS.
+3. **Ingen OS-spesifikk kode utenfor `nordlys_engine.platform`** (katalog `engine/src/nordlys_engine/platform/`). Alle OS-avhengige ting (lydbackend-valg, USB-rettigheter, MIDI-backend, autostart) går bak et grensesnitt med implementasjon per OS.
 4. Nettverk-DMX først; USB-DMX har ulike drivere og kommer senere.
 5. Alle avhengigheter MÅ ha wheels/pakker for Windows, macOS og Linux, ellers kreves adapter og ADR.
 6. Ingen antakelser om linjeskift, kodesider eller filsystem-skille mellom store/små bokstaver.
@@ -185,7 +185,7 @@ Regler:
 ## 7. Bygg, test og CI
 
 - **Utvikling:** Linux. 
-- **GitHub Actions** matrix (windows, macos, ubuntu): lint, enhetstester (pytest), frontend-tester, bygg Tauri-pakke og PyInstaller-sidecar, artefakter per OS. Detaljer er TODO.
+- **GitHub Actions** (`.github/workflows/ci.yml`): matrise `ubuntu-latest`, `windows-latest` og `macos-latest`. Fase 0 kjører ruff, mypy og pytest for motoren, og for skallet Vitest, `svelte-check` og et hello-bygg uten installasjonspakke (`tauri build --no-bundle`). Ekstra `analysis` (`torch`, `demucs`, `beat-this`) installeres ikke. PyInstaller-sidecar og OS-installasjonspakker kommer i senere faser.
 - **Docker:** kun for (a) **batch-analyse** av store arkiv uten lyd/skjerm og (b) **CI/bygg-miljø**. Ikke for selve programmet, fordi det trenger direkte tilgang til lyd, USB, nettverk, GPU og vindu, og må installeres med én fil.
 - Lyd/DMX-tester kjøres mot `NullOutput`/virtuelle backends i CI.
 
@@ -202,7 +202,7 @@ Regler:
 | Beat This! | MIT | OK |
 | Demucs | MIT | OK |
 | librosa | ISC | OK |
-| Rubber Band | **GPL** (kommersiell lisens kan kjøpes) | Påvirker valg av programlisens; åpent spørsmål |
+| Rubber Band | **GPL** (kommersiell lisens kan kjøpes) | Forenlig med programmets GPL-3.0-or-later (ADR-012) |
 | Essentia | AGPL / kommersiell, noen modeller ikke-kommersielle | **Unngås** (modellene har ikke-kommersielle vilkår) |
 | madmom | Modeller under ikke-kommersiell lisens | **Unngås** |
 | AmadeusDMX | MIT (valgfrie instrumentmodeller ikke-kommersielle) | Idébank; ikke avhengighet |
@@ -219,7 +219,6 @@ Lisenser er hentet fra rapportene og skal **verifiseres mot kilden** før først
 
 - miniaudio vs. sounddevice (latenstest).
 - API-server: `websockets` vs. FastAPI.
-- UI-rammeverk.
 - Sikring av localhost-API og web-remote.
 - Lagringsformat for beat-/energidata.
 - Horisont og oppdateringsrate for hendelser.

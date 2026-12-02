@@ -39,11 +39,11 @@ Sist oppdatert: 2. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 **Akseptkriterier:** overganger ligger på fraseskifter; ingen hørbare klikk/feil (lyttetest av Ingve); "gå videre nå" gir overgang på neste gode punkt og oppdatert tidslinje; nivåene gir målbart ulike valg (enhetstester på selector).
 
 ## Fase 5: 3D-planlegger og riggfeedback
-**Mål:** plassering, roller og tilbakemelding.
+**Mål:** plassering, roller, tilbakemelding og live simulator uten lamper.
 - Three.js-scene, plassering/patch, MVR import/eksport (`pymvr`), GDTF/OFL-bibliotek.
 - Automatiske roller, tilbakemelding (symmetri, dekning, front, manglende evner, overlapp).
-- Forhåndsvisning drevet av `PreviewOutput`.
-**Akseptkriterier:** rigg kan lagres/åpnes som MVR og leses av minst ett annet program `[?]`; kjente testrigger gir forventede advarsler; forhåndsvisning stemmer med DMX-data.
+- Live lyssimulator drevet av `PreviewOutput` (samme DMX-utgang som lampene): stråler, farger, bevegelse og strobe. Hele show kan prøves med musikk uten maskinvare (også til undervisning).
+**Akseptkriterier:** rigg kan lagres/åpnes som MVR og leses av minst ett annet program `[?]`; kjente testrigger gir forventede advarsler; simulatoren følger DMX-data (stråle, farge, bevegelse, strobe) slik at et show kan kjøres med musikk uten fysisk utstyr.
 
 ## Fase 6: Pakking og installasjonsfiler
 **Mål:** ett installerbart program per OS.
@@ -59,6 +59,5 @@ Sist oppdatert: 2. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 - Eventuell åpen standard for tidslinjeskjemaet.
 
 ## Åpent
-- Lisensvalg (påvirker distribusjon).
 - Tidsplan og ressurser.
 - Terskler for detekteringskvalitet.

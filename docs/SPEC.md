@@ -46,6 +46,9 @@ Hver tilbakemelding BØR ha alvorlighet (info/advarsel/feil) og en foreslått ha
 - M1.10 MÅ kunne bruke **Open Fixture Library** (OFL) som lampebibliotek, med lokal offline-kopi pakket med programmet `[?]` (lisens for pakking av OFL-data må sjekkes).
 - M1.11 KAN støtte MVR-xchange og GDTF Share senere.
 
+### 1.6 Live simulator
+- M1.12 MÅ la 3D-planleggeren fungere som en live lyssimulator. Stråler, farger, bevegelse og strobe MÅ rendres fra nøyaktig samme DMX-utgang som sendes til lampene, slik at hele show kan prøvekjøres med musikk uten fysisk utstyr, også i undervisning.
+
 ## 2. Modul 2: Lampeabstraksjon
 
 - M2.1 Regissøren MÅ aldri snakke om kanaler, bare om **evner (capabilities)**: `intensity`, `color` (RGB, RGBW, fargehjul, CMY), `position` (pan/tilt), `beam` (zoom, fokus, gobo er utenfor omfang nå), `strobe/shutter`, `pixels` (segmenter/piksler).

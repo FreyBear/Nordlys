@@ -2,7 +2,7 @@
 
 # AGENTS.md
 
-Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Linux) with a 3D light planner, an adaptive music player with its own audio engine and offline look-ahead analysis, and a light director driven by an event timeline. Status: **planning phase, no code yet.**
+Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Linux) with a 3D light planner, an adaptive music player with its own audio engine and offline look-ahead analysis, and a light director driven by an event timeline. Status: **Phase 0 skeleton** (engine package and Tauri shell). No feature logic yet.
 
 ## 1. Read first (in this order)
 1. `docs/SPEC.md`: requirements (items marked `[?]` are open, do not invent answers).
@@ -12,7 +12,7 @@ Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Li
 
 ## 2. Working rules
 - Make **small, focused changes**: one concern per commit/PR.
-- **Tests are required** for new behaviour: `pytest` for the engine, a frontend test runner for the UI (TODO: pick, record in DECISIONS.md).
+- **Tests are required** for new behaviour: `pytest` for the engine, Vitest for the UI (ADR-015).
 - Do not invent facts, versions, benchmarks or license terms. If unsure, mark `TODO` / `[?]` and ask.
 - Latency/performance numbers in docs are **goals to be measured**; never present them as measured.
 - When you make an architectural choice (library, protocol, schema, storage), **add an ADR to `docs/DECISIONS.md`** in the same change.
@@ -28,21 +28,21 @@ Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Li
 
 **TypeScript (UI)**
 - `strict` mode on. No `any` without a comment explaining why.
-- Three.js for 3D. UI framework: **not chosen yet** (see open decisions).
+- Three.js for 3D. UI framework: **Svelte 5** with Vite (ADR-015).
 
-**Naming:** engine package layout is proposed in `docs/ARCHITECTURE.md` (library, analysis, audio, transitions, selector, timeline, director, fixtures, dmx, control, api, platform).
+**Naming:** the engine project lives in `engine/` (src layout). The import package is `nordlys_engine` (distribution name `nordlys-engine`). Modules: library, analysis, audio, transitions, selector, timeline, director, fixtures, dmx, control, api, platform. See ADR-013.
 
 ## 4. Cross-platform rules (must hold on Windows, macOS, Linux)
-- **No OS-specific code outside `engine/platform/` adapters.** Anything OS-dependent (audio backend choice, MIDI backend, USB permissions, autostart) goes behind an interface with per-OS implementations.
+- **No OS-specific code outside `nordlys_engine.platform`** (`engine/src/nordlys_engine/platform/`). Anything OS-dependent (audio backend choice, MIDI backend, USB permissions, autostart) goes behind an interface with per-OS implementations.
 - **Never add a dependency that is Windows-only or Linux-only** (or lacks wheels on any of the three) without an adapter and an ADR.
 - Network DMX (sACN/Art-Net) first. USB-DMX comes later and only behind an adapter.
 - GPU is optional: CUDA (NVIDIA), MPS (Apple), CPU fallback always works.
-- Development happens on Linux; CI must build and test all three OS (GitHub Actions matrix, TODO: not yet set up).
+- Development happens on Linux; CI builds and tests all three OS (`.github/workflows/ci.yml`).
 - Docker is **only** for batch analysis and CI/build, never for the app itself.
 
 ## 5. Licensing and content
 - Only **free, open-source** tools. Avoid non-commercial licenses/models (Essentia models, madmom models, Prosperity-licensed code). Check the license before adding any dependency and record it in `docs/ARCHITECTURE.md` (licensing table).
-- Rubber Band is GPL (commercial option exists). The project license is **not chosen** (README TODO). Do not add a `LICENSE` file or license headers.
+- The project license is **GPL-3.0-or-later** (ADR-012). Rubber Band is GPL and is compatible with that. Do not change `LICENSE` or add license headers unless the owner asks.
 - **Never commit audio files, stems, large models/weights, or analysis databases.** `.gitignore` covers common extensions; keep test audio outside the repo or use tiny synthetic signals generated in tests.
 - Do not commit secrets, `.env` files, or personal data.
 
@@ -63,15 +63,18 @@ Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Li
 - Do not push, force-push or rewrite shared history without the owner's approval.
 
 ## 8. How to run things
-Most of this does not exist yet. Placeholders:
-- Set up engine env: `TODO` (planned: Python 3.12 venv + `pip install -e .[dev]`).
-- Run engine tests: `TODO` (planned: `pytest`).
-- Lint/format: `TODO` (planned: `ruff check .` and `ruff format .`).
-- Run UI dev: `TODO` (planned: Tauri dev with Node package manager `[TODO choose]`).
-- Frontend tests: `TODO`.
+Python commands assume the virtualenv is active. Do not install the `analysis` extra in Phase 0 (it lists `torch`, `demucs`, and `beat-this` only; CI does not install it).
+
+- Set up engine env: `python3.12 -m venv .venv` on Linux/macOS, or `py -3.12 -m venv .venv` on Windows. Activate with `source .venv/bin/activate` (Linux/macOS) or `.venv\Scripts\activate` (Windows cmd). Then, from the repo root: `python -m pip install -e "./engine[dev]"`.
+- Run engine tests: `cd engine && pytest`.
+- Lint/format: `cd engine && ruff check .` and `cd engine && ruff format --check .`. Apply with `ruff format .`.
+- Typecheck: `cd engine && mypy` (basic mode, not `--strict`).
+- Run UI dev: `cd app && npm install && npm run tauri dev`. Needs the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) (Rust, and WebKitGTK on Linux).
+- UI typecheck: `cd app && npm run check` (`svelte-check`, TypeScript strict).
+- Frontend tests: `cd app && npm test` (Vitest).
+- UI hello build: `cd app && npm run tauri build -- --no-bundle`.
 - Batch analysis (Docker): `TODO`.
 - Build installers: `TODO` (Phase 6).
-When you create any of these, replace the TODO here in the same change.
 
 ## 9. Open items (do not decide silently)
-Project license; audio backend (miniaudio vs sounddevice); UI framework; API server library; key-detection method without Essentia; strobe limit value; failsafe behaviour; hardware (fixtures, DMX interface, GPU); UI language. See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.
+Audio backend (miniaudio vs sounddevice); API server library; key-detection method without Essentia; strobe limit value; failsafe behaviour; hardware (fixtures, DMX interface, GPU); UI language. See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.

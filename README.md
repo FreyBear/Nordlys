@@ -1,6 +1,6 @@
 # Nordlys Smart DMX-lysshow
 
-> Status: **planleggingsfase** (dokumentasjon opprettet 2. desember 2026). Ingen kode ennå.
+> Status: **fase 0-skjelett** (2. desember 2026). Motoren og Tauri-skallet bygger, men det finnes ingen analyse, avspilling eller DMX ennå.
 
 ## Visjon
 
@@ -35,7 +35,54 @@ Spilleren er hjernen: den analyserer musikken og mater lyset. DJ-en har bare noe
 
 ## Utvikling
 
-Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Se AGENTS.md for kommandoer (mange er foreløpig TODO).
+Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Fase 0 er et tomt skjelett: motoren logger versjonen og avslutter, skallet viser en plassholder og snakker ikke med motoren. Agentinstrukser står i [AGENTS.md](AGENTS.md).
+
+### Motor (Python 3.12)
+
+```bash
+python3.12 -m venv .venv
+```
+
+På Windows: `py -3.12 -m venv .venv`.
+
+Aktiver miljøet med `source .venv/bin/activate` på Linux og macOS, eller `.venv\Scripts\activate` i Windows cmd. Deretter, fra rotkatalogen:
+
+```bash
+python -m pip install -e "./engine[dev]"
+```
+
+Ikke installer ekstra `analysis` i fase 0. Det lister bare de tunge pakkene `torch`, `demucs` og `beat-this`, og CI installerer dem ikke.
+
+Fra katalogen `engine/`, med miljøet aktivt:
+
+```bash
+ruff check .
+ruff format --check .
+mypy
+pytest
+```
+
+`ruff format .` skriver om formateringen. Linjelengde er 100 (fortsatt ubekreftet, se AGENTS.md).
+
+### Skall (Tauri 2, Svelte 5)
+
+Svelte 5, TypeScript `strict` og Vite (ADR-015). Forutsetninger (Rust, og på Linux WebKitGTK) står i [Tauri sine prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+```bash
+cd app
+npm install
+npm run check
+npm test
+npm run tauri dev
+```
+
+Hello-bygg uten installasjonspakke:
+
+```bash
+npm run tauri build -- --no-bundle
+```
+
+Installasjonsfiler er ikke satt opp ennå.
 
 ## Lisens
 
