@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nordlys-engine"
+version = "0.0.0"
+description = "Nordlys smart DMX light show engine (Phase 0 skeleton)."
+license = "GPL-3.0-or-later"
+requires-python = ">=3.12"
+classifiers = [
+  "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+  "platformdirs>=4.2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "mypy>=1.14",
+  "pytest>=8.3",
+  "ruff>=0.9",
+]
+# Heavy analysis stack. Phase 0 CI installs only the dev extra, never this one.
+# Torch wheels are platform-specific. Whether demucs and beat-this resolve
+# together is unchecked until Phase 1 (demucs caps torch on Intel macOS only).
+analysis = [
+  "torch>=2.1",
+  "demucs>=4.1.0",
+  "beat-this>=1.1.0",
+]
+
+[project.scripts]
+nordlys-engine = "nordlys_engine.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+files = ["src", "tests"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_unused_configs = true

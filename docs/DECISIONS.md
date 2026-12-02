@@ -52,9 +52,28 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 - **Begrunnelse:** Prosjektet skal forbli åpent for alltid, og lisensen er forenlig med Rubber Band (GPL), som følger med.
 - **Konsekvenser:** Full lisensetekst ligger i `LICENSE` i rota. Rubber Band kan distribueres sammen med programmet.
 
+## ADR-013: Pakkelayout for motoren
+- **Kontekst:** Arkitekturen foreslo en Python-pakke `engine/` med komponentene som undermoduler, men navnet var merket som forslag. Veikartet lister `engine/`, `app/`, `docs/` og `tests/`. Fase 0 skal være et installerbart Python 3.12-prosjekt.
+- **Beslutning:** Python-prosjektet ligger i `engine/` med src-layout. Distribusjonsnavnet er `nordlys-engine`, importpakken er `nordlys_engine`. Komponentene er undermoduler der. Tester ligger i `engine/tests/`, slik at pytest, ruff og mypy deler prosjektroten. OS-spesifikk kode skal bare ligge i `nordlys_engine.platform`. Tauri-skallet ligger i `app/`, som i veikartet.
+- **Begrunnelse:** Src-layout unngår at katalognavnet `engine` blir importnavn. Ett prosjektrot gjør verktøykonfigurasjonen entydig på Windows, macOS og Linux.
+- **Konsekvenser:** Installasjon er `pip install -e "./engine[dev]"`. Import er `import nordlys_engine`. Veikartets toppnivå-`tests/` er ikke brukt.
+
+## ADR-014: pip, npm og mypy i fase 0
+- **Kontekst:** AGENTS.md planla `pip install -e .[dev]`. uv er et mulig alternativ. Pakkebehandler for skallet var ikke valgt. Typekontroll kan være mypy eller pyright.
+- **Beslutning:** Motoren installeres med pip i et Python 3.12-venv, ikke uv. Skallet bruker npm. Typekontroll er mypy med grunninnstillinger (ikke `--strict`), i CI sammen med ruff og pytest. Tungt analysetillegg (`torch`, `demucs`, `beat-this`) er valgfritt ekstra `analysis` og installeres ikke i CI i fase 0.
+- **Begrunnelse:** pip og npm finnes på GitHub-runnerne for alle tre OS uten ekstra bootstrap. mypy installeres med samme pip-kall som pytest og ruff. Pyright ville trukket Node inn i motoren uten gevinst i et tomt skjelett.
+- **Konsekvenser:** Kommandoene i README og AGENTS.md bruker pip og npm. uv kan vurderes senere. `analysis`-ekstraet er ikke prøvekjørt; om `demucs` og `beat-this` lar seg installere sammen, avklares i fase 1.
+
+## ADR-015: Fase 0-skall er vanilla TypeScript
+- **Kontekst:** Skallet skal være Tauri v2 og TypeScript med `strict`. UI-rammeverk (React, Svelte eller Solid) er en åpen beslutning og skal ikke tas uten eieren.
+- **Beslutning:** `app/` er den offisielle `vanilla-ts`-malen fra create-tauri-app (Tauri 2), uten UI-rammeverk. Vinduet viser bare at skallet finnes. Ingen WebSocket mot motoren i denne fasen. Bundle-id er `app.nordlys.desktop` inntil eieren velger en ekte.
+- **Begrunnelse:** Malen bygger likt på Windows, macOS og Linux og låser ikke rammeverk. API-bibliotek for WebSocket (`websockets` eller FastAPI) er også åpent, så status fra motoren er ikke koblet på.
+- **Konsekvenser:** UI-rammeverk står fortsatt åpent. Når det velges, byttes frontenden i `app/` ut. CI kjører `tauri build --no-bundle`, ikke installasjonspakker (fase 6) og ikke PyInstaller-sidecar.
+
 ## Åpne beslutninger (ikke tatt)
 - Lydbackend: miniaudio vs. sounddevice.
-- UI-rammeverk, API-server-bibliotek.
+- UI-rammeverk (React/Svelte/Solid). Fase 0-skallet er vanilla TypeScript og tar ikke valget (ADR-015).
+- API-server-bibliotek (`websockets` eller FastAPI).
 - Tonearts-algoritme uten Essentia.
 - Strobe-grense (verdi) og failsafe-oppførsel.
 - Maskinvare: hvilke lamper/DMX-grensesnitt Ingve har; GPU.

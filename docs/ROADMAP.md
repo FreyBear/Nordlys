@@ -59,6 +59,5 @@ Sist oppdatert: 2. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 - Eventuell åpen standard for tidslinjeskjemaet.
 
 ## Åpent
-- Lisensvalg (påvirker distribusjon).
 - Tidsplan og ressurser.
 - Terskler for detekteringskvalitet.
