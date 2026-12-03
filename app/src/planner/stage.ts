@@ -44,7 +44,6 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
       canvas,
       antialias: true,
       alpha: false,
-      preserveDrawingBuffer: true,
     });
   } catch {
     return idle();
@@ -68,9 +67,10 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
   controls.maxDistance = 28;
 
   const room = new THREE.Group();
+  const trusses = new THREE.Group();
   const bodies = new THREE.Group();
   const beams = new THREE.Group();
-  scene.add(room, bodies, beams);
+  scene.add(room, trusses, bodies, beams);
   scene.add(new THREE.AmbientLight("#d5dbe8", 0.55));
   scene.add(new THREE.HemisphereLight("#c9d4ea", "#2a241c", 0.45));
   const sun = new THREE.DirectionalLight("#fff4e4", 1.1);
@@ -82,23 +82,44 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
   transform.setSize(1.15);
   scene.add(transform.getHelper());
   let dragging = false;
+  let dragMoved = false;
   transform.addEventListener("dragging-changed", (event) => {
-    dragging = event.value === true;
+    const active = event.value === true;
+    if (!active && dragging && dragMoved) {
+      dragMoved = false;
+      const object = transform.object;
+      const id = object?.userData.fixtureId;
+      if (object !== undefined && object !== null && typeof id === "number") {
+        hooks.onMove(id, object.position.x, -object.position.z, object.position.y);
+      }
+    }
+    dragging = active;
+    if (dragging) {
+      dragMoved = false;
+    }
     controls.enabled = !dragging;
   });
   transform.addEventListener("objectChange", () => {
+    if (!dragging) {
+      return;
+    }
     const object = transform.object;
     const id = object?.userData.fixtureId;
     if (object === undefined || object === null || typeof id !== "number") {
       return;
     }
-    hooks.onMove(id, object.position.x, -object.position.z, object.position.y);
+    dragMoved = true;
+    const beam = beamById.get(id);
+    if (beam !== undefined) {
+      beam.position.copy(object.position);
+    }
   });
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let rig: RigDocument | null = null;
   let structureKey = "";
+  let trussKey = "";
   let editable = true;
   let selectedId: number | null = null;
   const bodyById = new Map<number, THREE.Group>();
@@ -155,7 +176,21 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
     );
     grid.position.y = 0.02;
     room.add(stage, audience, lip, wall, grid);
-    addTrusses(room, next.fixtures);
+  }
+
+  function trussKeyOf(next: RigDocument): string {
+    return next.fixtures
+      .filter((fixture) => fixture.placement.hanging && fixture.placement.z >= 1.5)
+      .map(
+        (fixture) =>
+          `${fixture.id}:${fixture.placement.x.toFixed(2)}:${fixture.placement.y.toFixed(2)}:${fixture.placement.z.toFixed(2)}`,
+      )
+      .join("|");
+  }
+
+  function rebuildTrusses(next: RigDocument): void {
+    disposeGroup(trusses);
+    addTrusses(trusses, next.fixtures);
   }
 
   function structureOf(next: RigDocument, selected: number | null, canEdit: boolean): string {
@@ -225,10 +260,8 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
       const kind = profiles.get(beam.fixtureId) ?? "";
       let mesh = beamById.get(beam.fixtureId);
       if (mesh === undefined) {
-        const geometry = new THREE.ConeGeometry(1, 1, 24, 1, true);
-        geometry.translate(0, 0.5, 0);
         mesh = new THREE.Mesh(
-          geometry,
+          createBeamGeometry(),
           new THREE.MeshBasicMaterial({
             transparent: true,
             opacity: 0.45,
@@ -254,8 +287,13 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
         dir.set(0, -1, 0);
       }
       dir.normalize();
-      const origin = mvrToThree(beam.origin[0], beam.origin[1], beam.origin[2]);
-      mesh.position.set(origin[0], origin[1], origin[2]);
+      const draggedObject = dragging ? transform.object : null;
+      if (draggedObject !== null && draggedObject !== undefined && draggedObject.userData.fixtureId === beam.fixtureId) {
+        mesh.position.copy(draggedObject.position);
+      } else {
+        const origin = mvrToThree(beam.origin[0], beam.origin[1], beam.origin[2]);
+        mesh.position.set(origin[0], origin[1], origin[2]);
+      }
       mesh.quaternion.setFromUnitVectors(UP, dir);
       mesh.userData.strobeHz = beam.strobeHz;
       mesh.userData.lit = beam.intensity > 0.02;
@@ -339,11 +377,13 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
     selectedId = selected;
     transform.enabled = canEdit;
     if (next === null) {
+      disposeGroup(trusses);
       disposeGroup(bodies);
       disposeGroup(beams);
       bodyById.clear();
       beamById.clear();
       structureKey = "";
+      trussKey = "";
       transform.detach();
       return;
     }
@@ -354,6 +394,11 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
       rebuildFixtures(next, selected);
     } else {
       syncPositions(next);
+    }
+    const nextTrussKey = trussKeyOf(next);
+    if (!dragging && nextTrussKey !== trussKey) {
+      trussKey = nextTrussKey;
+      rebuildTrusses(next);
     }
     attachGizmo();
     const profiles = new Map(
@@ -379,11 +424,22 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
       transform.dispose();
       controls.dispose();
       disposeGroup(room);
+      disposeGroup(trusses);
       disposeGroup(bodies);
       disposeGroup(beams);
       renderer.dispose();
     },
   };
+}
+
+/**
+ * Unit beam cone with the apex at the origin (fixture) widening along +Y.
+ */
+export function createBeamGeometry(): THREE.ConeGeometry {
+  const geometry = new THREE.ConeGeometry(1, 1, 24, 1, true);
+  geometry.rotateX(Math.PI);
+  geometry.translate(0, 0.5, 0);
+  return geometry;
 }
 
 export function webglAvailable(): boolean {

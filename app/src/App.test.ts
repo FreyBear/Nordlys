@@ -216,4 +216,18 @@ describe("App", () => {
     await fireEvent.click(screen.getByRole("tab", { name: "Lys" }));
     expect(screen.getByRole("button", { name: "Spill" })).toBeTruthy();
   });
+
+  it("lets the settings engine address be cleared and replaced", async () => {
+    render(App);
+    await tick();
+    await fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    const input = screen.getByLabelText("Engine address") as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: "" } });
+    expect(input.value).toBe("");
+    expect((screen.getByRole("button", { name: "Reconnect" }) as HTMLButtonElement).disabled).toBe(true);
+
+    await fireEvent.input(input, { target: { value: "ws://127.0.0.1:9001" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    expect(FakeSocket.instances.at(-1)?.url).toBe("ws://127.0.0.1:9001");
+  });
 });

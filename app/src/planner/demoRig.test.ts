@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { demoRig } from "./demoRig";
 import { applyLocal } from "./local";
 import { presentationBeams } from "./preview";
-import { rigUpdate } from "./state";
+import { createBeamGeometry } from "./stage";
+import { rigAdd, rigUpdate } from "./state";
 
 describe("demo rig", () => {
   it("places a truss of washes, spots and a strobe without overlapping addresses", () => {
@@ -48,5 +49,35 @@ describe("demo rig", () => {
     expect(wash?.placement.x).toBe(0.4);
     expect(wash?.placement.z).toBe(2.5);
     expect(wash?.placement.y).toBe(1.4);
+  });
+
+  it("allocates the first free DMX gap when adding a fixture offline", () => {
+    const dimmer = applyLocal({ rig: demoRig(), frames: {} }, rigAdd("nordlys/dimmer"));
+    expect(dimmer?.rig?.fixtures.at(-1)?.address).toBe(17);
+
+    const par = applyLocal({ rig: demoRig(), frames: {} }, rigAdd("nordlys/rgb"));
+    expect(par?.rig?.fixtures.at(-1)?.address).toBe(44);
+  });
+
+  it("orients the beam cone apex at the lamp and widens along +Y", () => {
+    const geometry = createBeamGeometry();
+    const positions = geometry.getAttribute("position");
+    let minRadiusAtOrigin = Number.POSITIVE_INFINITY;
+    let maxRadiusAtOrigin = 0;
+    let minRadiusAtEnd = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < positions.count; index += 1) {
+      const y = positions.getY(index);
+      const radius = Math.hypot(positions.getX(index), positions.getZ(index));
+      if (Math.abs(y) < 1e-4) {
+        minRadiusAtOrigin = Math.min(minRadiusAtOrigin, radius);
+        maxRadiusAtOrigin = Math.max(maxRadiusAtOrigin, radius);
+      } else if (Math.abs(y - 1) < 1e-4) {
+        minRadiusAtEnd = Math.min(minRadiusAtEnd, radius);
+      }
+    }
+    geometry.dispose();
+    expect(minRadiusAtOrigin).toBeCloseTo(0);
+    expect(maxRadiusAtOrigin).toBeCloseTo(0);
+    expect(minRadiusAtEnd).toBeCloseTo(1);
   });
 });

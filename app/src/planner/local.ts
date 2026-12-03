@@ -180,11 +180,11 @@ function nextAddress(rig: RigDocument, profile: ProfileView, universe: number): 
   let candidate = 1;
   while (candidate + count - 1 <= 512) {
     const end = candidate + count - 1;
-    if (spans.every(([start, stop]) => end < start || candidate > stop)) {
+    const overlapping = spans.filter(([start, stop]) => start <= end && stop >= candidate);
+    if (overlapping.length === 0) {
       return candidate;
     }
-    const blockers = spans.filter(([, stop]) => stop >= candidate).map(([, stop]) => stop);
-    candidate = (blockers.length === 0 ? candidate : Math.max(...blockers)) + 1;
+    candidate = Math.max(...overlapping.map(([, stop]) => stop)) + 1;
   }
   return 1;
 }

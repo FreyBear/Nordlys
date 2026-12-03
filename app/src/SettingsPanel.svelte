@@ -10,9 +10,9 @@
     onReconnect: (url: string) => void;
   } = $props();
 
-  let draft = $state("");
+  let draft = $state<string | null>(null);
   const current = $derived($locale === "nb" ? "nb" : "en");
-  const shown = $derived(draft === "" ? url : draft);
+  const shown = $derived(draft ?? url);
 
   function onLanguage(event: Event): void {
     const target = event.currentTarget;
@@ -32,6 +32,7 @@
   function reconnect(): void {
     const next = shown.trim();
     if (next !== "") {
+      draft = null;
       onReconnect(next);
     }
   }
@@ -51,7 +52,7 @@
     {$_("settings.address")}
     <input value={shown} spellcheck="false" oninput={onUrl} />
   </label>
-  <button type="button" onclick={reconnect}>{$_("settings.reconnect")}</button>
+  <button type="button" disabled={shown.trim() === ""} onclick={reconnect}>{$_("settings.reconnect")}</button>
   <p>{$_("settings.engineNote")}</p>
 </section>
 
