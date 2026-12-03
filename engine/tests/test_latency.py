@@ -25,8 +25,11 @@ def test_null_backend_block_tracks_the_requested_period() -> None:
     result = measure_null_backend(block_ms=10, seconds=0.3)
     assert result.available
     assert result.frames == 480
-    assert result.median_ms is not None
-    assert 2.0 < result.median_ms < 80.0
+    assert result.callbacks is not None
+    # 0.3 s at 10 ms is about 30 callbacks. A scheduler can bunch them
+    # (macOS median was about 1 ms while p95 stayed tens of ms) and then
+    # catch up. A tight busy loop would be thousands of callbacks.
+    assert 5 <= result.callbacks <= 400
 
 
 def test_websocket_hop_is_under_30ms() -> None:
