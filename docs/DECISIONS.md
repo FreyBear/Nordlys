@@ -178,6 +178,18 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 - **Begrunnelse:** `svelte-i18n` er lite, MIT og brukes med Svelte-stores, som Svelte 5 fortsatt støtter. To språkfiler er nok. Flere språk kan legges til som en ny fil.
 - **Konsekvenser:** Synlige strenger i skallet går gjennom katalogene. Motorens feiltekster er fortsatt engelsk. Valget lukker det åpne punktet om UI-språk.
 
+## ADR-034: Usignert testbygg av skallet i GitHub Actions
+- **Kontekst:** `npm run tauri dev` kan stoppes av programkontroll på Windows (AppLocker/WDAC nekter build-script-binærer fra Rust, os error 5). Skallet skal likevel kunne prøves. Fase 6, med Python-motoren pakket inn, er ikke denne endringen.
+- **Beslutning:** Tatt 2026-12-03. Arbeidsflyten `.github/workflows/desktop.yml` kjører på `workflow_dispatch`, pull request og push til `main`. Den bygger Tauri-pakken og laster opp artefakter. Windows er `nordlys-windows-unsigned`: NSIS-installasjon (`.exe`) og `nordlys.exe` som kan kjøres uten installasjon. Linux er `.deb` (`nordlys-linux-unsigned`). macOS er en usignert `.app` (`nordlys-macos-unsigned`), med `signingIdentity` `-` (ad-hoc) i `tauri.conf.json`. Ingen av filene er kodetegnet for SmartScreen eller Gatekeeper. Python-motoren er ikke med.
+- **Begrunnelse:** NSIS følger med Tauri og trenger ikke WiX. Den løse exe-filen er nyttig når en installasjon også blir stoppet. Artefaktene er et testbygg, ikke en utgivelse.
+- **Konsekvenser:** SmartScreen og bedriftens programkontroll kan advare eller blokkere filen. Det står i README. Hello-bygget uten pakke i `ci.yml` blir stående. Vinduet starter med demoriggen og sier fra når motoren ikke kjører (ADR-035).
+
+## ADR-035: Demorigg i skallet før motoren er tilkoblet
+- **Kontekst:** 3D-visningen lå bare på fanen Rigg, og rommet var tomt til motoren sendte `rig/0.1`. Uten DMX-ramme var strålene slukket, så et nyåpnet vindu så ut som en tekstside. Et testbygg uten motor (ADR-034) må fortsatt kunne vises.
+- **Beslutning:** Tatt 2026-12-03. Skallet har fire faner: Show, Rigg, Bibliotek og Innstillinger. Show er startsiden og har demorommet, avspilling og DJ-knappene. Demoriggen er den samme plasseringen som `demo_rig()`: fronttruss med wash, par og strobe, moving heads, sider, huslys og røyk, pluss scenegulv. Three.js `OrbitControls` styrer blikk, pan og zoom. Valgt lampe flyttes med `TransformControls` og med tall i meter. Begge kontrollene følger med Three.js 0.187 (MIT, ADR-032). Før en `preview/0.1`-ramme finnes, tegnes et rolig demobilde uten blink. Når rammen kommer, følger farge, dimmer og pan/tilt bytene. Strobe i bildet er taket på 10 Hz. Mangler WebGL, vises en tekst i stedet for et tomt felt. Bibliotek-fanen sier at musikken ligger på disk til motoren er tilkoblet. En kort forklaring kan lukkes og huskes i `localStorage`.
+- **Begrunnelse:** Rommet må være synlig ved første åpning, også i nettleseren og i et skall uten sidecar. `TransformControls` er Three.js sin egen flytte-widget. Tomt lerret uten forklaring var det som ble rapportert.
+- **Konsekvenser:** Posisjonene i `app/src/planner/demoRig.ts` og `demo_rig()` må holdes like. Et `rig/0.1`-snapshot fra motoren erstatter demoriggen. MVR leses og skrives fortsatt av motoren. Automatisk rolle på en lampe som bare finnes i vinduet, regnes ut når motoren er tilkoblet.
+
 ## Åpne beslutninger (ikke tatt)
 - Om toneartsmetoden i ADR-018 skal byttes ut.
 - Pan/tilt-hastighet og dimmer-slew som standardtall (porten finnes, standard er usatt). Simulatorens pan/tilt er tegnekonvensjonen i ADR-032, ikke et lampemål.

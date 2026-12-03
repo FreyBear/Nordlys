@@ -8,27 +8,30 @@
     rig,
     frames,
     selectedId,
+    editable = true,
     onSelect,
     onMove,
   }: {
     rig: RigDocument | null;
     frames: Record<number, number[]>;
     selectedId: number | null;
+    editable?: boolean;
     onSelect: (id: number | null) => void;
-    onMove: (id: number, x: number, y: number) => void;
+    onMove: (id: number, x: number, y: number, z: number) => void;
   } = $props();
 
   let canvas = $state<HTMLCanvasElement | null>(null);
   let handle = $state<StageHandle | null>(null);
-  let supported = $state(true);
+  let webgl = $state<"pending" | "ready" | "missing">("pending");
 
   onMount(() => {
     if (canvas === null) {
+      webgl = "missing";
       return;
     }
     const next = attachStage(canvas, { onSelect, onMove });
     handle = next;
-    supported = next.supported;
+    webgl = next.supported ? "ready" : "missing";
     return () => {
       next.dispose();
       handle = null;
@@ -36,21 +39,44 @@
   });
 
   $effect(() => {
-    handle?.setRig(rig, frames, selectedId);
+    handle?.setRig(rig, frames, selectedId, editable);
   });
 </script>
 
-<canvas bind:this={canvas} class="stage" aria-label="stage"></canvas>
-{#if !supported}
-  <p>{$_("planner.webgl")}</p>
-{/if}
+<div class="stage-wrap" data-webgl={webgl} data-fixtures={rig?.fixtures.length ?? 0}>
+  <canvas bind:this={canvas} class="stage" class:hidden={webgl === "missing"} aria-label={$_("show.stageLabel")}></canvas>
+  {#if webgl === "missing"}
+    <p class="fallback">{$_("planner.webgl")}</p>
+  {/if}
+</div>
 
 <style>
+  .stage-wrap {
+    position: relative;
+    min-height: 22rem;
+  }
+
   .stage {
     width: 100%;
-    height: 28rem;
+    height: min(70vh, 42rem);
+    min-height: 22rem;
     display: block;
-    border-radius: 0.4rem;
+    border-radius: 0.6rem;
+    background: #10141c;
+  }
+
+  .stage.hidden {
+    display: none;
+  }
+
+  .fallback {
+    margin: 0;
+    min-height: 22rem;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem;
+    border-radius: 0.6rem;
     background: #1b1e27;
+    text-align: center;
   }
 </style>

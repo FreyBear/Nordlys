@@ -1,8 +1,20 @@
 {
   "nav": {
+    "label": "Sections",
+    "tagline": "Show, rig, library",
     "show": "Show",
     "rig": "Rig",
+    "library": "Library",
     "settings": "Settings"
+  },
+  "hint": {
+    "body": "This is a demo room: a stage, a truss, washes, moving heads and a strobe. Drag in the picture to look around, scroll to zoom, and right-drag to pan. Click a fixture and drag the arrows to move it, or type the metres. Rig holds the patch and the warnings.",
+    "dismiss": "Got it"
+  },
+  "engine": {
+    "title": "Engine not connected",
+    "body": "The picture is the built-in demo rig. Playback and live beams start when the Python engine is running. This window does not include the engine. From the repo, in a terminal:",
+    "command": "python -m nordlys_engine --serve --demo --backend null --output preview"
   },
   "status": {
     "connecting": "Connecting to {url}",
@@ -13,6 +25,13 @@
     "engine": "engine"
   },
   "show": {
+    "previewTitle": "Room",
+    "stageLabel": "3D stage",
+    "orbit": "Drag to look around, scroll to zoom, right-drag to pan.",
+    "nowPlaying": "Now playing",
+    "noTrack": "No track loaded. Connect the engine and press Play. --demo loads a synthetic track.",
+    "nextTitle": "Next song",
+    "nextEmpty": "The engine chooses the next song while a show is running. This window does not list it yet.",
     "transportLine": "Transport: {transport} · {position} / {duration}",
     "play": "Play",
     "pause": "Pause",
@@ -62,7 +81,18 @@
     "language": "Language",
     "english": "English",
     "norwegian": "Norwegian",
-    "note": "The show and the rig use this language. The engine still sends English detail when a translation is missing."
+    "note": "The show and the rig use this language. The engine still sends English detail when a translation is missing.",
+    "address": "Engine address",
+    "reconnect": "Reconnect",
+    "engineNote": "The installed app does not include the Python engine yet. Start it yourself, then reconnect."
+  },
+  "library": {
+    "title": "Music library",
+    "emptyTitle": "No music in this window",
+    "empty": "Tracks stay in your own folders. Nordlys does not copy the audio, and this window cannot browse it until the engine is connected.",
+    "loaded": "Loaded in the engine: {track}",
+    "analyze": "Analyse a folder with nordlys-analyze, then start the engine. The README has the exact command.",
+    "command": "nordlys-analyze \"/path/to/music\""
   },
   "planner": {
     "library": "Fixture library",
@@ -90,7 +120,9 @@
     "export": "Save MVR",
     "addFile": "Add OFL or GDTF file",
     "webgl": "This browser has no WebGL, so the room is not drawn. You can still place fixtures with the numbers.",
-    "channels": "{count} channels"
+    "channels": "{count} channels",
+    "drag": "Drag the arrows to move the selected fixture. The numbers are metres.",
+    "offline": "The engine is not connected. You can still move this demo rig here. Open or save an MVR once the engine is running."
   },
   "warn": {
     "symmetry_left": "All the color fixtures are on the left ({count}), so symmetric effects will be weak.",

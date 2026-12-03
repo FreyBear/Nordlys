@@ -216,10 +216,14 @@ def test_known_rigs_report_the_expected_warnings() -> None:
 
 def test_demo_rig_has_front_light_and_no_errors() -> None:
     rig = demo_rig()
-    warnings = rig_warnings(rig, library_with_builtins())
+    warnings = rig_warnings(rig, planner_library())
     assert warnings == ()
+    labels = {fixture.label for fixture in rig.fixtures}
+    assert {"Wash L", "Wash R", "Strobe", "Head L", "Front L"} <= labels
     assert any(fixture.role is Role.FRONT for fixture in rig.fixtures)
+    assert any(fixture.role is Role.WASH for fixture in rig.fixtures)
     assert any(fixture.role is Role.EFFECT for fixture in rig.fixtures)
+    assert any(fixture.role is Role.STROBE for fixture in rig.fixtures)
 
 
 def test_mvr_round_trip_is_readable_by_pymvr(tmp_path: Path) -> None:

@@ -113,7 +113,7 @@
           <li>
             <span>{profile.name}</span>
             <span class="meta">{profile.manufacturer} · {profile.mode} · {$_("planner.channels", { values: { count: channelCount(profile) } })}</span>
-            <button type="button" disabled={!connected} onclick={() => send(rigAdd(profile.key))}>{$_("planner.place")}</button>
+            <button type="button" onclick={() => send(rigAdd(profile.key))}>{$_("planner.place")}</button>
           </li>
         {/each}
       </ul>
@@ -140,7 +140,11 @@
   </section>
 
   <section class="view">
-    <StageView {rig} {frames} {selectedId} onSelect={(id) => (selectedId = id)} onMove={(id, x, y) => send(rigUpdate(id, { x, y }))} />
+    <StageView {rig} {frames} {selectedId} onSelect={(id) => (selectedId = id)} onMove={(id, x, y, z) => send(rigUpdate(id, { x, y, z }))} />
+    <p class="hint">{$_("show.orbit")} {$_("planner.drag")}</p>
+    {#if !connected}
+      <p class="hint">{$_("planner.offline")}</p>
+    {/if}
     <div class="files">
       <label class="file">
         {$_("planner.import")}
@@ -153,34 +157,34 @@
   <section>
     <h2>{$_("planner.venue")}</h2>
     {#if rig !== null}
-      <label>{$_("planner.width")} <input type="number" step="0.1" value={rig.venue.width} disabled={!connected} onchange={(event) => send(rigVenue({ width: numberFrom(event) }))} /></label>
-      <label>{$_("planner.depth")} <input type="number" step="0.1" value={rig.venue.depth} disabled={!connected} onchange={(event) => send(rigVenue({ depth: numberFrom(event) }))} /></label>
-      <label>{$_("planner.height")} <input type="number" step="0.1" value={rig.venue.height} disabled={!connected} onchange={(event) => send(rigVenue({ height: numberFrom(event) }))} /></label>
-      <label>{$_("planner.audience")} <input type="number" step="0.1" value={rig.venue.audience_depth} disabled={!connected} onchange={(event) => send(rigVenue({ audience_depth: numberFrom(event) }))} /></label>
+      <label>{$_("planner.width")} <input type="number" step="0.1" value={rig.venue.width} onchange={(event) => send(rigVenue({ width: numberFrom(event) }))} /></label>
+      <label>{$_("planner.depth")} <input type="number" step="0.1" value={rig.venue.depth} onchange={(event) => send(rigVenue({ depth: numberFrom(event) }))} /></label>
+      <label>{$_("planner.height")} <input type="number" step="0.1" value={rig.venue.height} onchange={(event) => send(rigVenue({ height: numberFrom(event) }))} /></label>
+      <label>{$_("planner.audience")} <input type="number" step="0.1" value={rig.venue.audience_depth} onchange={(event) => send(rigVenue({ audience_depth: numberFrom(event) }))} /></label>
     {/if}
 
     {#if selected !== null}
       <h2>{selected.label}</h2>
       <p>{reasonText(selected)}</p>
-      <label>{$_("planner.label")} <input value={selected.label} disabled={!connected} onchange={(event) => update({ label: textFrom(event) })} /></label>
-      <label>{$_("planner.universe")} <input type="number" min="1" value={selected.universe} disabled={!connected} onchange={(event) => update({ universe: numberFrom(event) })} /></label>
-      <label>{$_("planner.address")} <input type="number" min="1" max="512" value={selected.address} disabled={!connected} onchange={(event) => update({ address: numberFrom(event) })} /></label>
-      <label class="check">{$_("planner.hanging")} <input type="checkbox" checked={selected.placement.hanging} disabled={!connected} onchange={(event) => update({ hanging: checkedFrom(event) })} /></label>
+      <label>{$_("planner.label")} <input value={selected.label} onchange={(event) => update({ label: textFrom(event) })} /></label>
+      <label>{$_("planner.universe")} <input type="number" min="1" value={selected.universe} onchange={(event) => update({ universe: numberFrom(event) })} /></label>
+      <label>{$_("planner.address")} <input type="number" min="1" max="512" value={selected.address} onchange={(event) => update({ address: numberFrom(event) })} /></label>
+      <label class="check">{$_("planner.hanging")} <input type="checkbox" checked={selected.placement.hanging} onchange={(event) => update({ hanging: checkedFrom(event) })} /></label>
       <p>{$_("planner.position")}</p>
       <div class="xyz">
-        <input aria-label="x" type="number" step="0.1" value={selected.placement.x} disabled={!connected} onchange={(event) => update({ x: numberFrom(event) })} />
-        <input aria-label="y" type="number" step="0.1" value={selected.placement.y} disabled={!connected} onchange={(event) => update({ y: numberFrom(event) })} />
-        <input aria-label="z" type="number" step="0.1" value={selected.placement.z} disabled={!connected} onchange={(event) => update({ z: numberFrom(event) })} />
+        <input aria-label="x" type="number" step="0.1" value={selected.placement.x} onchange={(event) => update({ x: numberFrom(event) })} />
+        <input aria-label="y" type="number" step="0.1" value={selected.placement.y} onchange={(event) => update({ y: numberFrom(event) })} />
+        <input aria-label="z" type="number" step="0.1" value={selected.placement.z} onchange={(event) => update({ z: numberFrom(event) })} />
       </div>
       <p>{$_("planner.rotation")}</p>
       <div class="xyz">
-        <input aria-label="rx" type="number" step="1" value={selected.placement.rx} disabled={!connected} onchange={(event) => update({ rx: numberFrom(event) })} />
-        <input aria-label="ry" type="number" step="1" value={selected.placement.ry} disabled={!connected} onchange={(event) => update({ ry: numberFrom(event) })} />
-        <input aria-label="rz" type="number" step="1" value={selected.placement.rz} disabled={!connected} onchange={(event) => update({ rz: numberFrom(event) })} />
+        <input aria-label="rx" type="number" step="1" value={selected.placement.rx} onchange={(event) => update({ rx: numberFrom(event) })} />
+        <input aria-label="ry" type="number" step="1" value={selected.placement.ry} onchange={(event) => update({ ry: numberFrom(event) })} />
+        <input aria-label="rz" type="number" step="1" value={selected.placement.rz} onchange={(event) => update({ rz: numberFrom(event) })} />
       </div>
       <label>
         {$_("planner.role")}
-        <select value={selected.role} disabled={!connected} onchange={(event) => { const target = event.currentTarget; if (target instanceof HTMLSelectElement) send(rigRole(selected.id, target.value)); }}>
+        <select value={selected.role} onchange={(event) => { const target = event.currentTarget; if (target instanceof HTMLSelectElement) send(rigRole(selected.id, target.value)); }}>
           {#each roles as role (role)}
             <option value={role}>{$_(`role.${role}`)}</option>
           {/each}
@@ -189,12 +193,12 @@
       <button type="button" disabled={!connected || selected.role_source === "auto"} onclick={() => send(rigRoleAuto(selected.id))}>{$_("planner.auto")}</button>
       <p>{$_("planner.aim")}</p>
       <div class="xyz">
-        <input aria-label="aim-x" type="number" step="0.1" value={selected.aim?.[0] ?? ""} disabled={!connected} onchange={(event) => update({ aim: [numberFrom(event), selected.aim?.[1] ?? 1, selected.aim?.[2] ?? 1.5] })} />
-        <input aria-label="aim-y" type="number" step="0.1" value={selected.aim?.[1] ?? ""} disabled={!connected} onchange={(event) => update({ aim: [selected.aim?.[0] ?? 0, numberFrom(event), selected.aim?.[2] ?? 1.5] })} />
-        <input aria-label="aim-z" type="number" step="0.1" value={selected.aim?.[2] ?? ""} disabled={!connected} onchange={(event) => update({ aim: [selected.aim?.[0] ?? 0, selected.aim?.[1] ?? 1, numberFrom(event)] })} />
+        <input aria-label="aim-x" type="number" step="0.1" value={selected.aim?.[0] ?? ""} onchange={(event) => update({ aim: [numberFrom(event), selected.aim?.[1] ?? 1, selected.aim?.[2] ?? 1.5] })} />
+        <input aria-label="aim-y" type="number" step="0.1" value={selected.aim?.[1] ?? ""} onchange={(event) => update({ aim: [selected.aim?.[0] ?? 0, numberFrom(event), selected.aim?.[2] ?? 1.5] })} />
+        <input aria-label="aim-z" type="number" step="0.1" value={selected.aim?.[2] ?? ""} onchange={(event) => update({ aim: [selected.aim?.[0] ?? 0, selected.aim?.[1] ?? 1, numberFrom(event)] })} />
       </div>
-      <button type="button" disabled={!connected} onclick={() => update({ aim: null })}>{$_("planner.clearAim")}</button>
-      <button type="button" disabled={!connected} onclick={() => send(rigRemove(selected.id))}>×</button>
+      <button type="button" onclick={() => update({ aim: null })}>{$_("planner.clearAim")}</button>
+      <button type="button" onclick={() => send(rigRemove(selected.id))}>×</button>
     {/if}
 
     <h2>{$_("planner.warnings")}</h2>
@@ -269,12 +273,24 @@
     min-width: 0;
   }
 
+  .hint {
+    margin: 0.45rem 0 0;
+    color: #b7c0d4;
+    font-size: 0.92rem;
+  }
+
   .files {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
     align-items: center;
     margin-top: 0.75rem;
+  }
+
+  .file {
+    display: grid;
+    gap: 0.3rem;
+    justify-items: start;
   }
 
   .warnings li.error {

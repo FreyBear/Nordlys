@@ -78,7 +78,7 @@ Python commands assume the virtualenv is active. Default CI installs `./engine[d
 - Frontend tests: `cd app && npm test` (Vitest).
 - UI hello build: `cd app && npm run tauri build -- --no-bundle`.
 - Batch analysis (Docker): `TODO`.
-- Build installers: `TODO` (Phase 6).
+- Unsigned shell installers (no Python sidecar): `.github/workflows/desktop.yml` uploads `nordlys-windows-unsigned` (NSIS `.exe` and `nordlys.exe`), plus Linux `.deb` and a macOS `.app` (ADR-034). Signed installers with the engine sidecar are still `TODO` (Phase 6).
 
 ## 9. Open items (do not decide silently)
 Whether the provisional Krumhansl-Kessler key method (ADR-018) should be replaced; default pan/tilt speed and dimmer slew; whether blackout should also latch; hardware (fixtures, DMX interface, GPU); the Phase 1 detection-quality threshold; localhost API token; whether to ship the Open Fixture Library corpus; whether the 8% stretch cap and the transition lengths in ADR-031 should change after a listening test; whether a Nordlys MVR opens cleanly in another full program such as Blender. The strobe ceiling is 10 Hz with a 3 Hz sensitive setting (ADR-025). Crash failsafe is hold 2.5 s then a 4 s fade to an 18% warm work light, owned by a separate keeper process (ADR-029). Time-stretch is pedalboard/Rubber Band in the optional `mix` extra, with an overlap-add fallback (ADR-030). The rig is an MVR file via pymvr, with automatic roles and a Three.js preview of the same DMX bytes (ADR-032). UI language is English by default, with Norwegian bokmål in settings (ADR-033). Audio backend, the WebSocket library, sACN/Art-Net libraries and the patch store are decided (ADR-022, ADR-023, ADR-026, ADR-027). See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.

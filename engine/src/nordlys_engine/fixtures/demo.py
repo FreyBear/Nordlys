@@ -2,26 +2,35 @@
 
 from __future__ import annotations
 
-from nordlys_engine.fixtures.builtin import library_with_builtins
 from nordlys_engine.fixtures.model import Role
 from nordlys_engine.fixtures.rig import Placement, Rig, RigFixture, default_venue, new_uuid
 from nordlys_engine.fixtures.roles import assign_rig_roles
 
 
 def demo_rig() -> Rig:
-    """A symmetric classroom rig: front, sides, two beams, house light and smoke.
+    """A classroom rig: front truss, spots, sides, house light and smoke.
 
-    Roles are assigned by the planner, not copied from the old patch.
+    The front truss carries two washes, the pars and a strobe. The moving
+    heads hang on a pipe just upstage of that. Roles come from the planner.
+    The shell copies these positions in ``app/src/planner/demoRig.ts``.
     """
+    # Imported here so session can call demo_rig without a cycle at import time.
+    from nordlys_engine.fixtures.session import planner_library
+
+    library = planner_library()
+    strobe_key = next(key for key in library.keys() if "nordlys-strobe" in key)
     specs = (
-        ("Front L", "nordlys/rgb", 1, -2.0, 1.0, 3.2, True, None),
-        ("Front R", "nordlys/rgb", 5, 2.0, 1.0, 3.2, True, None),
-        ("Side L", "nordlys/rgb", 9, -4.0, 3.0, 3.0, True, None),
-        ("Side R", "nordlys/rgb", 13, 4.0, 3.0, 3.0, True, None),
-        ("Head L", "nordlys/head", 20, -1.5, 2.0, 3.6, True, (-1.0, 2.0, 1.5)),
-        ("Head R", "nordlys/head", 30, 1.5, 2.0, 3.6, True, (1.0, 2.0, 1.5)),
-        ("House", "nordlys/dimmer", 50, 0.0, -3.0, 3.2, True, None),
-        ("Smoke", "nordlys/smoke", 60, 4.5, 0.4, 0.2, False, None),
+        ("Front L", "nordlys/rgb", 1, -3.2, 1.4, 3.7, True, None),
+        ("Front R", "nordlys/rgb", 5, 3.2, 1.4, 3.7, True, None),
+        ("Wash L", "nordlys/wheel", 40, -1.6, 1.4, 3.7, True, None),
+        ("Wash R", "nordlys/wheel", 42, 1.6, 1.4, 3.7, True, None),
+        ("Strobe", strobe_key, 70, 0.0, 1.4, 3.7, True, None),
+        ("Head L", "nordlys/head", 20, -1.3, 2.8, 3.85, True, (-0.6, 2.2, 1.6)),
+        ("Head R", "nordlys/head", 30, 1.3, 2.8, 3.85, True, (0.6, 2.2, 1.6)),
+        ("Side L", "nordlys/rgb", 9, -4.6, 3.2, 3.2, True, None),
+        ("Side R", "nordlys/rgb", 13, 4.6, 3.2, 3.2, True, None),
+        ("House", "nordlys/dimmer", 50, 0.0, -3.0, 3.4, True, None),
+        ("Smoke", "nordlys/smoke", 60, -4.2, 0.5, 0.25, False, None),
     )
     fixtures: list[RigFixture] = []
     for index, (label, key, address, x, y, z, hanging, aim) in enumerate(specs, start=1):
@@ -44,7 +53,6 @@ def demo_rig() -> Rig:
                 label=label,
             )
         )
-    library = library_with_builtins()
     placed = []
     for fixture in fixtures:
         profile = library.get(fixture.profile_key)

@@ -129,6 +129,19 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "birthday" })).toBeTruthy();
   });
 
+  it("shows the demo room and how to start the engine before a snapshot", async () => {
+    render(App);
+    await tick();
+    expect(screen.getByText("Engine not connected")).toBeTruthy();
+    expect(screen.getByText(/python -m nordlys_engine --serve --demo/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("tab", { name: "Rig" }));
+    expect(screen.getByRole("button", { name: "Wash L" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Strobe" })).toBeTruthy();
+    expect(screen.getByText(/no WebGL/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("tab", { name: "Library" }));
+    expect(screen.getByText("No music in this window")).toBeTruthy();
+  });
+
   it("asks the engine to go to the next track", async () => {
     render(App);
     await tick();
@@ -190,17 +203,17 @@ describe("App", () => {
       },
     });
     await tick();
-    await fireEvent.click(screen.getByRole("button", { name: "Rig" }));
+    await fireEvent.click(screen.getByRole("tab", { name: "Rig" }));
     expect(screen.getByText("RGB par")).toBeTruthy();
     expect(screen.getByText("Front L")).toBeTruthy();
     expect(screen.getByText(/full effect of drops/)).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: "Place" }));
     expect(socket.sent.at(-1)).toContain('"profile_key":"nordlys/rgb"');
 
-    await fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
     await fireEvent.change(screen.getByLabelText("Language"), { target: { value: "nb" } });
     expect(screen.getByRole("heading", { name: "Innstillinger" })).toBeTruthy();
-    await fireEvent.click(screen.getByRole("button", { name: "Lys" }));
+    await fireEvent.click(screen.getByRole("tab", { name: "Lys" }));
     expect(screen.getByRole("button", { name: "Spill" })).toBeTruthy();
   });
 });

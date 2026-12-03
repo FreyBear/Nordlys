@@ -110,7 +110,7 @@ Se pkt. 4 og [TIDSLINJE.md](TIDSLINJE.md). In-process pub/sub, pluss OSC (`pytho
 ## 3. Frontend (shell)
 
 - Tauri (Rust) + web-UI i Svelte 5 og TypeScript (strict), med Vite. Se ADR-015.
-- 3D-planlegger og live simulator med **Three.js** 0.187 (ADR-032). Simulatoren tegner stråler, farger, bevegelse og strobe fra samme DMX-utgang som sendes til lampene, slik at et show kan prøves med musikk uten maskinvare (SPEC M1.12). Tekstene er engelsk som standard og norsk bokmål via `svelte-i18n` (ADR-033).
+- 3D-planlegger og live simulator med **Three.js** 0.187 (ADR-032). `OrbitControls` og `TransformControls` fra samme pakke styrer blikk og flytting. Simulatoren tegner stråler, farger, bevegelse og strobe fra samme DMX-utgang som sendes til lampene, slik at et show kan prøves med musikk uten maskinvare (SPEC M1.12). Uten motor tegnes demoriggen med et rolig bilde (ADR-035). Mangler WebGL, vises en tekst. Tekstene er engelsk som standard og norsk bokmål via `svelte-i18n` (ADR-033). Skallet har fanene Show, Rigg, Bibliotek og Innstillinger.
 - To UI-moduser: **Operator** (få kontroller) og **Technician** (bak passord).
 - Web-remote: lettvekts side servert av engine for nettbrett/mobil.
 
@@ -185,7 +185,7 @@ Regler:
 ## 7. Bygg, test og CI
 
 - **Utvikling:** Linux. 
-- **GitHub Actions** (`.github/workflows/ci.yml`): matrise `ubuntu-latest`, `windows-latest` og `macos-latest`. CI kjører ruff, mypy og pytest for motoren, og for skallet Vitest, `svelte-check` og et hello-bygg uten installasjonspakke (`tauri build --no-bundle`). Ekstra `analysis` (`torch`, `demucs`, `beat-this`, `librosa`) installeres ikke. Tester merket `heavy` hoppes over. PyInstaller-sidecar og OS-installasjonspakker kommer i senere faser.
+- **GitHub Actions** (`.github/workflows/ci.yml`): matrise `ubuntu-latest`, `windows-latest` og `macos-latest`. CI kjører ruff, mypy og pytest for motoren, og for skallet Vitest, `svelte-check` og et hello-bygg uten installasjonspakke (`tauri build --no-bundle`). Ekstra `analysis` (`torch`, `demucs`, `beat-this`, `librosa`) installeres ikke. Tester merket `heavy` hoppes over. `.github/workflows/desktop.yml` bygger usignerte testpakker og laster dem opp som artefakter (ADR-034). Python-sidecar og en signert installasjon er fortsatt fase 6.
 - **Docker:** kun for (a) **batch-analyse** av store arkiv uten lyd/skjerm og (b) **CI/bygg-miljø**. Ikke for selve programmet, fordi det trenger direkte tilgang til lyd, USB, nettverk, GPU og vindu, og må installeres med én fil.
 - Lyd/DMX-tester kjøres mot `NullOutput`/virtuelle backends i CI.
 

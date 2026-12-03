@@ -1,6 +1,6 @@
 # Nordlys Smart DMX-lysshow
 
-> Status: **fase 1–5** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og kan mikse to eller flere dekk. Lysregissøren kjører scener mot forhåndsvisning, sACN eller Art-Net, og blander lyset under en låtovergang. Nettverks-DMX går gjennom en keeper som holder lyset hvis motoren dør. Skallet har en 3D-rigg med MVR, automatiske roller og en simulator som følger DMX-forhåndsvisningen. Språket er engelsk, med norsk i innstillingene.
+> Status: **fase 1–5** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og kan mikse to eller flere dekk. Lysregissøren kjører scener mot forhåndsvisning, sACN eller Art-Net, og blander lyset under en låtovergang. Nettverks-DMX går gjennom en keeper som holder lyset hvis motoren dør. Skallet åpner på et 3D-rom med demorigg, også uten motor, og har MVR, automatiske roller og en simulator som følger DMX-forhåndsvisningen. Språket er engelsk, med norsk i innstillingene.
 
 ## Visjon
 
@@ -105,7 +105,19 @@ Hello-bygg uten installasjonspakke:
 npm run tauri build -- --no-bundle
 ```
 
-Installasjonsfiler er ikke satt opp ennå.
+### Testbygg uten signering
+
+Python-motoren følger ikke med i disse filene. Det er fase 6. Filen er bare skallet: brukergrensesnittet og 3D-rommet med demoriggen. Når motoren ikke kjører, sier vinduet fra og viser kommandoen som starter den.
+
+1. Åpne fanen **Actions** på GitHub.
+2. Velg arbeidsflyten **Desktop build**.
+3. Åpne et grønt kjøring på `main`, eller start et med **Run workflow**.
+4. Last ned artefakten `nordlys-windows-unsigned`.
+5. Pakk ut. `Nordlys_*_x64-setup.exe` installerer. `nordlys.exe` kan kjøres uten installasjon.
+
+Windows SmartScreen og bedriftens programkontroll (AppLocker eller WDAC) kan advare eller blokkere filen, fordi den ikke er signert. Det er forventet for dette testbygget. SmartScreen viser «Mer info» og «Kjør likevel» for usignerte filer. En låst kontor-PC kan nekte uansett.
+
+Linux-artefakten heter `nordlys-linux-unsigned` (en `.deb`). macOS-artefakten heter `nordlys-macos-unsigned` (en `.app`). De er heller ikke signert.
 
 ## Lisens
 

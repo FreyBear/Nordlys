@@ -114,6 +114,64 @@ export function beamsFromRig(
   });
 }
 
+/**
+ * Beams for the picture. A universe with no preview frame yet uses a steady
+ * idle look, so the room is visible before the engine connects. Strobing is
+ * never part of that idle look. Once a frame arrives, the bytes win.
+ */
+export function presentationBeams(
+  rig: RigDocument,
+  frames: Readonly<Record<number, readonly number[]>>,
+): BeamView[] {
+  const profiles = new Map(rig.library.map((profile) => [profile.key, profile]));
+  return rig.fixtures.map((fixture) => {
+    const profile = profiles.get(fixture.profile_key);
+    const frame = frames[fixture.universe];
+    if (frame !== undefined && frame.length > 0) {
+      return beamFromFrame(fixture, profile, frame);
+    }
+    return idleBeam(fixture, profile);
+  });
+}
+
+export function idleBeam(fixture: FixtureView, profile: ProfileView | undefined): BeamView {
+  const kind = profile?.fixture_class ?? "";
+  let intensity = 0.55;
+  let color: Vec = [1, 0.72, 0.45];
+  let pan = 0.5;
+  let tilt = 0.5;
+  if (kind === "wash") {
+    intensity = 0.72;
+    color = fixture.placement.x < 0 ? [1, 0.48, 0.16] : [0.3, 0.55, 1];
+  } else if (kind === "moving_head") {
+    intensity = 0.8;
+    color = [1, 1, 1];
+    tilt = 0.36;
+    pan = fixture.placement.x < 0 ? 0.42 : 0.58;
+  } else if (kind === "strobe") {
+    intensity = 0.85;
+    color = [0.95, 0.97, 1];
+  } else if (kind === "dimmer") {
+    intensity = 0.22;
+    color = [1, 0.78, 0.42];
+  } else if (kind === "smoke") {
+    intensity = 0;
+  } else if (kind === "par") {
+    intensity = 0.62;
+    color = fixture.placement.x < 0 ? [1, 0.28, 0.42] : [0.25, 0.82, 1];
+  }
+  return {
+    fixtureId: fixture.id,
+    intensity,
+    color,
+    pan,
+    tilt,
+    strobeHz: 0,
+    origin: [fixture.placement.x, fixture.placement.y, fixture.placement.z],
+    direction: beamDirection(fixture.placement, pan, tilt),
+  };
+}
+
 export function beamFromFrame(
   fixture: FixtureView,
   profile: ProfileView | undefined,

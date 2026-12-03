@@ -75,9 +75,13 @@ Forhåndsvisningen i skallet følger motoren og forsvinner med den. Nettverkslys
 
 ## 3D-planlegger
 
-I skallet er fanen **Rigg**. Der står rommet, lampebiblioteket og advarslene. Tallene setter posisjon, rotasjon, heng, univers og adresse. Med WebGL kan en lampe også dras i gulvplanet. Rollen foreslås ut fra evner og plassering og kan overstyres.
+Show er startsiden. Der står rommet, avspillingen og DJ-knappene. Rigg har lampebibliotek, patch, roller og advarsler. Bibliotek sier fra at musikken ligger på disk til motoren er tilkoblet. Innstillinger har språk og motoradresse.
 
-Forhåndsvisningen tegner stråle, farge og pan/tilt fra `preview/0.1`, etter sikkerhetsporten. Start motoren med `--output preview` som over. `--demo` legger en liten klasseromsrigg i rommet. `--rig fil.mvr` åpner en lagret rigg. MVR lagres fra fanen.
+Rommet tegnes med en gang, også når motoren ikke kjører. Det er demoriggen: scenegulv, fronttruss med wash, par og strobe, moving heads, sider, huslys og røyk. Dra for å se deg rundt, rull for å zoome, og dra med høyre knapp for å panorere. Klikk en lampe og dra pilene, eller skriv meter. Mangler WebGL, står det en tekst i stedet for et tomt felt.
+
+Før motoren har sendt en ramme, er strålene et rolig demobilde uten blink. Med `--output preview` følger farge, dimmer og pan/tilt `preview/0.1`, etter sikkerhetsporten. `--demo` legger den samme riggen i motoren. `--rig fil.mvr` åpner en lagret rigg. MVR lagres fra fanen Rigg når motoren kjører.
+
+Vinduet sier fra hvordan motoren startes når den ikke er tilkoblet.
 
 Noen små Nordlys-profiler i OFL-JSON og GDTF følger med. Hele Open Fixture Library gjør ikke det. En OFL-JSON eller en GDTF kan legges til fra fanen.
 
