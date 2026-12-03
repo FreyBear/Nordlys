@@ -1,6 +1,6 @@
 # Arkitektur
 
-Sist oppdatert: 2. desember 2026. Status: **utkast**. Identifikatorer og kodenavn er på engelsk. Se [SPEC.md](SPEC.md) for krav og [DECISIONS.md](DECISIONS.md) for begrunnelser.
+Sist oppdatert: 3. desember 2026. Status: **utkast**. Identifikatorer og kodenavn er på engelsk. Se [SPEC.md](SPEC.md) for krav og [DECISIONS.md](DECISIONS.md) for begrunnelser.
 
 ## 1. Oversikt
 
@@ -48,8 +48,8 @@ Python-prosjektet ligger i `engine/` med src-layout. Importpakken heter `nordlys
 
 | Komponent (pakke) | Ansvar | Hovedavhengigheter |
 |---|---|---|
-| `library` | Indeksere arkiv, lese tagger, lagre analyse i SQLite | `mutagen` `[?]`, `sqlite3` |
-| `analysis` | Beats/downbeats, energi, toneart, stems, struktur (egen logikk) | Beat This!, librosa, Demucs, PyTorch |
+| `library` | Indeksere arkiv, lese tagger, lagre analyse i SQLite | `mutagen`, `sqlite3` |
+| `analysis` | Beats/downbeats, energi, toneart, stems, struktur (egen logikk) | Beat This!, librosa, Demucs, PyTorch, NumPy |
 | `audio` | Dekk, miksing, EQ, time-stretch, utgang | miniaudio eller sounddevice, Rubber Band |
 | `transitions` | Planlegge overgangstype og tidspunkt | egen kode |
 | `selector` | Neste-låt-valg (Safe/Steered/Exploratory/Manual) | egen kode |
@@ -64,14 +64,14 @@ Python-prosjektet ligger i `engine/` med src-layout. Importpakken heter `nordlys
 Valg merket `[?]` er ikke endelige; avklares i implementasjon og logges i DECISIONS.md.
 
 ### 2.1 Analyse (`analysis`)
-Pipeline per fil (idempotent, versjonert):
-1. Dekode til mono/stereo float (felles samplerate).
-2. Beats og downbeats med **Beat This!** (alternativ: egen sjekk mot librosa).
-3. Energikurve og frekvensbånd med **librosa**.
-4. Stems med **Demucs** (valgfri, tung steg; GPU anbefalt).
-5. **Strukturlogikk (egen):** fraser fra downbeats (4/8/16 takter), seksjoner ut fra energi- og bånd-endringer, `buildup` (stigende energi/høybånd, trommefall), `drop` (energihopp etter build-up/breakdown), `breakdown` (lav bass/trommer). Det finnes ingen ferdig modell for "drop"; dette er kjernearbeid i fase 1.
-6. Toneart og Camelot-kode `[?]` (verktøy ikke valgt: Essentia unngås, se pkt. 9).
-7. Lagre i SQLite med analyseversjon.
+Pipeline per fil (idempotent, versjonert). Kommandoen er `nordlys-analyze`. Se [ANALYSE.md](ANALYSE.md).
+1. Dekode til mono float. PCM WAV leses med standardbiblioteket. Andre formater går via librosa (analysetillegget). Felles samplerate er 22 050 Hz. Dette velger ikke avspillingsbackend.
+2. Beats og downbeats med **Beat This!** (`final0`, `dbn=False`, slik at madmom ikke lastes). Uten pakken: autokorrelasjon på onset-styrke. Den fallbacken antar 4/4 når den skal gjette downbeats ut fra aksenter.
+3. Spektrogram med **librosa** når den er installert, ellers NumPy (samme FFT-størrelse, hopp og Hann-vindu). Energikurve og bånd (lav 20–150 Hz, midt 150–2000 Hz, høy 2000–10 000 Hz) og onset-tetthet regnes av Nordlys på det spektrogrammet.
+4. Stems med **Demucs** bare når `--stems` er satt. Modellen er `htdemucs` (ikke kvantisert; `diffq` er CC BY-NC og brukes ikke). `shifts=0` så kjøringen er deterministisk. Bass-energi og tromme-onset erstatter da miksens lavbånd og onset-tetthet.
+5. **Strukturlogikk (egen):** fraser fra downbeats, vanligvis 8 takter, 16 når takt-energien gjentar seg tydeligere der. `buildup` er stigende høybånd eller onset-tetthet som ender i et drop. `drop` er et hopp i lavbånd og totalenergi som holder seg, etter en slik stigning eller etter at bassen har vært borte. `breakdown` er et strekk midt i låta med lav bass og lav onset-tetthet. Ingen modell merker "drop". Vers og refreng merkes ikke.
+6. Toneart og Camelot-kode med Krumhansl–Kessler-profiler på et kroma (ADR-018). Essentia brukes ikke. Metoden er foreløpig.
+7. Lagre i SQLite med analyseversjon `phase1-1` og skjema `analysis/0.1`. Samme hash og samme versjon hoppes over, så en mappejobb kan tas opp igjen. `--force` analyserer på nytt.
 
 ### 2.2 Lydmotor (`audio`)
 - To+ dekk, felles masterklokke i samples; all hendelsestid avledes fra denne.
@@ -166,7 +166,7 @@ Regler:
 
 ## 5. Datalagring
 
-- **SQLite** for bibliotek og analyse (tabeller: `tracks`, `analysis`, `sections`, `beats` komprimert som BLOB `[?]`, `transitions_log`).
+- **SQLite** for bibliotek og analyse (tabeller: `tracks`, `analyses`, `beats`, `energy`, `sections`, `phrases`, `schema_meta`). Slag og energikurver ligger som JSON-tekst, ikke komprimert BLOB (ADR-017). `transitions_log` kommer med spilleren. Filen er `library.sqlite` i `user_data_dir`.
 - **MVR-filer** for rigger (lagres som filer, ikke i DB).
 - Innstillinger (TOML/JSON) og app-data i mapper fra `platformdirs` (`user_data_dir`, `user_config_dir`, `user_cache_dir`).
 - Lydfiler ligger der brukeren har dem; de kopieres aldri inn i appens data.
@@ -185,7 +185,7 @@ Regler:
 ## 7. Bygg, test og CI
 
 - **Utvikling:** Linux. 
-- **GitHub Actions** (`.github/workflows/ci.yml`): matrise `ubuntu-latest`, `windows-latest` og `macos-latest`. Fase 0 kjører ruff, mypy og pytest for motoren, og for skallet Vitest, `svelte-check` og et hello-bygg uten installasjonspakke (`tauri build --no-bundle`). Ekstra `analysis` (`torch`, `demucs`, `beat-this`) installeres ikke. PyInstaller-sidecar og OS-installasjonspakker kommer i senere faser.
+- **GitHub Actions** (`.github/workflows/ci.yml`): matrise `ubuntu-latest`, `windows-latest` og `macos-latest`. CI kjører ruff, mypy og pytest for motoren, og for skallet Vitest, `svelte-check` og et hello-bygg uten installasjonspakke (`tauri build --no-bundle`). Ekstra `analysis` (`torch`, `demucs`, `beat-this`, `librosa`) installeres ikke. Tester merket `heavy` hoppes over. PyInstaller-sidecar og OS-installasjonspakker kommer i senere faser.
 - **Docker:** kun for (a) **batch-analyse** av store arkiv uten lyd/skjerm og (b) **CI/bygg-miljø**. Ikke for selve programmet, fordi det trenger direkte tilgang til lyd, USB, nettverk, GPU og vindu, og må installeres med én fil.
 - Lyd/DMX-tester kjøres mot `NullOutput`/virtuelle backends i CI.
 
@@ -199,9 +199,13 @@ Regler:
 
 | Komponent | Lisens (etter vår forundersøkelse) | Merknad |
 |---|---|---|
-| Beat This! | MIT | OK |
-| Demucs | MIT | OK |
-| librosa | ISC | OK |
+| Beat This! | MIT | OK. Checkpoint `final0` lastes ned ved første kjøring. DBN/madmom brukes ikke |
+| Demucs | MIT | OK. Bare `htdemucs`. Kvantiserte modeller trekker inn diffq (CC BY-NC) og brukes ikke |
+| diffq | CC BY-NC 4.0 | **Unngås** |
+| librosa | ISC | OK. Valgfritt analysetillegg; NumPy-STFT er fallback |
+| NumPy | BSD-3-Clause | OK. Alltid installert |
+| mutagen | GPL-2.0-or-later | OK sammen med GPL-3.0-or-later (ADR-020) |
+| matplotlib | Matplotlib License (PSF-basert) | OK. PNG-eksport; med i analysetillegget og i `dev` |
 | Rubber Band | **GPL** (kommersiell lisens kan kjøpes) | Forenlig med programmets GPL-3.0-or-later (ADR-012) |
 | Essentia | AGPL / kommersiell, noen modeller ikke-kommersielle | **Unngås** (modellene har ikke-kommersielle vilkår) |
 | madmom | Modeller under ikke-kommersiell lisens | **Unngås** |
@@ -211,7 +215,7 @@ Regler:
 | BlenderDMX | GPL-3.0 | **Droppet** som komponent |
 | Open Fixture Library | MIT-data, se repoet `[?]` | Sjekk betingelser ved pakking |
 
-Lisenser er hentet fra rapportene og skal **verifiseres mot kilden** før første release.
+Lisenser for Beat This!, Demucs, diffq, librosa, NumPy, mutagen og matplotlib er sjekket mot prosjektets egen lisensfil eller PyPI-metadata 3. desember 2026. De eldre radene er hentet fra rapportene og skal fortsatt verifiseres mot kilden før første release.
 
 **Hvorfor Mixxx og BlenderDMX er droppet:** Begge er egne, store programmer med eget vindu. Målet er ett program, én installasjon, begrenset UI og full kontroll over overgangene. Mixxx kan heller ikke gi seksjons-/dropkontroll eller fraseriktige overganger, og mangler OSC/Link i stabil versjon. BlenderDMX er et Blender-tillegg; 3D-visningen lages i stedet med Three.js. Se ADR-003.
 
@@ -220,6 +224,5 @@ Lisenser er hentet fra rapportene og skal **verifiseres mot kilden** før først
 - miniaudio vs. sounddevice (latenstest).
 - API-server: `websockets` vs. FastAPI.
 - Sikring av localhost-API og web-remote.
-- Lagringsformat for beat-/energidata.
 - Horisont og oppdateringsrate for hendelser.
-- Tonearts-algoritme uten Essentia.
+- Om Krumhansl–Kessler (ADR-018) skal byttes ut med en bedre toneartsmetode. Essentia er fortsatt ute.

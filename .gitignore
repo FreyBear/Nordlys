@@ -39,6 +39,7 @@ models/
 *.sqlite3
 *.db
 /library-data/
+eval-audio/
 # OS / editor
 .DS_Store
 Thumbs.db

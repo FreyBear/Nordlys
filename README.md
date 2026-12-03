@@ -1,6 +1,6 @@
 # Nordlys Smart DMX-lysshow
 
-> Status: **fase 0-skjelett** (2. desember 2026). Motoren og Tauri-skallet bygger, men det finnes ingen analyse, avspilling eller DMX ennå.
+> Status: **fase 1-prototype** (3. desember 2026). Offline-analyse (BPM, slag, fraser, energi, drop) kan kjøres fra kommandolinjen. Avspilling og DMX er ikke implementert.
 
 ## Visjon
 
@@ -31,11 +31,12 @@ Spilleren er hjernen: den analyserer musikken og mater lyset. DJ-en har bare noe
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): arkitektur
 - [docs/ROADMAP.md](docs/ROADMAP.md): faser og akseptkriterier
 - [docs/DECISIONS.md](docs/DECISIONS.md): beslutningslogg (ADR)
+- [docs/ANALYSE.md](docs/ANALYSE.md): kjøre analysen på en musikmappe
 - [AGENTS.md](AGENTS.md): instrukser til AI-kodeagenter (engelsk)
 
 ## Utvikling
 
-Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Fase 0 er et tomt skjelett: motoren logger versjonen og avslutter, skallet viser en plassholder og snakker ikke med motoren. Agentinstrukser står i [AGENTS.md](AGENTS.md).
+Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Skallet viser fortsatt en plassholder og snakker ikke med motoren. Analysemotoren kan kjøres for seg. Agentinstrukser står i [AGENTS.md](AGENTS.md).
 
 ### Motor (Python 3.12)
 
@@ -51,7 +52,12 @@ Aktiver miljøet med `source .venv/bin/activate` på Linux og macOS, eller `.ven
 python -m pip install -e "./engine[dev]"
 ```
 
-Ikke installer ekstra `analysis` i fase 0. Det lister bare de tunge pakkene `torch`, `demucs` og `beat-this`, og CI installerer dem ikke.
+CI installerer ikke ekstra `analysis`. Det trengs for ekte musikk (Beat This!, librosa, matplotlib, og Demucs hvis du vil ha stems). WAV kan analyseres uten det, med en enklere slagfølger. Slik du kjører det på en mappe, står i [docs/ANALYSE.md](docs/ANALYSE.md).
+
+```bash
+python -m pip install -e "./engine[analysis]"
+nordlys-analyze "/sti/til/musikkmappa" --export "$HOME/nordlys-analyse"
+```
 
 Fra katalogen `engine/`, med miljøet aktivt:
 

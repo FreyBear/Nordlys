@@ -36,11 +36,13 @@ def test_version_is_a_dotted_string() -> None:
 
 
 def test_console_script_is_registered() -> None:
-    scripts = [
-        item for item in entry_points(group="console_scripts") if item.name == "nordlys-engine"
-    ]
-    assert len(scripts) == 1
-    assert scripts[0].value == "nordlys_engine.__main__:main"
+    scripts = {
+        item.name: item.value
+        for item in entry_points(group="console_scripts")
+        if item.name in {"nordlys-engine", "nordlys-analyze"}
+    }
+    assert scripts["nordlys-engine"] == "nordlys_engine.__main__:main"
+    assert scripts["nordlys-analyze"] == "nordlys_engine.analysis.cli:main"
 
 
 def test_entrypoint_logs_version() -> None:

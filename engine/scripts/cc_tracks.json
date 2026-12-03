@@ -1,0 +1,76 @@
+{
+  "source": "ccMixter",
+  "note": "Creative Commons Attribution tracks for manual evaluation. Do not commit the audio. publisher_bpm is the uploader's tag, not a Nordlys measurement.",
+  "tracks": [
+    {
+      "id": 55565,
+      "title": "Altar",
+      "artist": "reiswerk",
+      "featuring": "Zutsuri",
+      "publisher_bpm": 126,
+      "license_name": "Attribution (3.0)",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/Reiswerk/55565",
+      "download_url": "https://ccmixter.org/content/Reiswerk/Reiswerk_-_Altar.mp3",
+      "filename": "Reiswerk_-_Altar.mp3",
+      "expected_bytes": 7417775,
+      "attribution": "Music \"Altar\" by reiswerk featuring Zutsuri. Available at https://ccmixter.org/files/Reiswerk/55565. Licensed under Creative Commons Attribution 3.0 (http://creativecommons.org/licenses/by/3.0/)."
+    },
+    {
+      "id": 32423,
+      "title": "Spinnin'",
+      "artist": "Alex",
+      "featuring": "spinningmerkaba",
+      "publisher_bpm": 153.7,
+      "license_name": "Attribution (3.0)",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/AlexBeroza/32423",
+      "download_url": "https://ccmixter.org/content/AlexBeroza/AlexBeroza_-_Spinnin_.mp3",
+      "filename": "AlexBeroza_-_Spinnin_.mp3",
+      "expected_bytes": 8500289,
+      "attribution": "Music \"Spinnin'\" by Alex featuring spinningmerkaba. Available at https://ccmixter.org/files/AlexBeroza/32423. Licensed under Creative Commons Attribution 3.0 (http://creativecommons.org/licenses/by/3.0/)."
+    },
+    {
+      "id": 19367,
+      "title": "Parametaphoriquement",
+      "artist": "gmz",
+      "featuring": "Morusque",
+      "publisher_bpm": 109,
+      "license_name": "Attribution (3.0)",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/gmz/19367",
+      "download_url": "https://ccmixter.org/content/gmz/gmz_-_Parametaphoriquement.mp3",
+      "filename": "gmz_-_Parametaphoriquement.mp3",
+      "expected_bytes": 7526722,
+      "attribution": "Music \"Parametaphoriquement\" by gmz featuring Morusque. Available at https://ccmixter.org/files/gmz/19367. Licensed under Creative Commons Attribution 3.0 (http://creativecommons.org/licenses/by/3.0/)."
+    },
+    {
+      "id": 14073,
+      "title": "Dj Rkod - Pulse (George Ellinas Remix)",
+      "artist": "George_Ellinas",
+      "featuring": null,
+      "publisher_bpm": null,
+      "license_name": "Attribution (3.0)",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/George_Ellinas/14073",
+      "download_url": "https://ccmixter.org/content/George_Ellinas/George_Ellinas_-_Dj_Rkod_-_Pulse_(George_Ellinas_Remix).mp3",
+      "filename": "George_Ellinas_-_Dj_Rkod_-_Pulse_(George_Ellinas_Remix).mp3",
+      "expected_bytes": 7908877,
+      "attribution": "Music \"Dj Rkod - Pulse (George Ellinas Remix)\" by George_Ellinas. Available at https://ccmixter.org/files/George_Ellinas/14073. Licensed under Creative Commons Attribution 3.0 (http://creativecommons.org/licenses/by/3.0/)."
+    },
+    {
+      "id": 8721,
+      "title": "\"Stop\" (blue mix)",
+      "artist": "Ghost_k (Ghost Kollective)",
+      "featuring": "hymn, Vurma",
+      "publisher_bpm": 90,
+      "license_name": "Attribution",
+      "license_url": "http://creativecommons.org/licenses/by/2.5/",
+      "page_url": "https://ccmixter.org/files/Ghost_k/8721",
+      "download_url": "https://ccmixter.org/content/Ghost_k/Ghost_k_-_Stop_(blue_mix).mp3",
+      "filename": "Ghost_k_-_Stop_(blue_mix).mp3",
+      "expected_bytes": 8646575,
+      "attribution": "Music \"Stop\" (blue mix) by Ghost_k (Ghost Kollective) featuring hymn and Vurma. Available at https://ccmixter.org/files/Ghost_k/8721. Licensed under Creative Commons Attribution 2.5 (http://creativecommons.org/licenses/by/2.5/)."
+    }
+  ]
+}

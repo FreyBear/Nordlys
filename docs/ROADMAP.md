@@ -1,6 +1,6 @@
 # Veikart
 
-Sist oppdatert: 2. desember 2026. Mål: brukbar MVP raskt, og bygge det unike først. Anbefaling fra planleggingen: start med hendelsestidslinjen og analysen, fordi alt annet bygger på dem. Tidsanslag er bevisst utelatt (ikke avklart).
+Sist oppdatert: 3. desember 2026. Mål: brukbar MVP raskt, og bygge det unike først. Anbefaling fra planleggingen: start med hendelsestidslinjen og analysen, fordi alt annet bygger på dem. Tidsanslag er bevisst utelatt (ikke avklart).
 
 ## Fase 0: Repo og CI-skjelett
 **Mål:** tomt, men byggbart prosjekt på alle tre OS.
@@ -14,6 +14,8 @@ Sist oppdatert: 2. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 - Enkel CLI + visualisering (plott av energi og markører).
 - Testsett på 20–30 låter (lagres utenfor repoet) med manuelt merkede fasitpunkter.
 **Akseptkriterier:** BPM/downbeats stemmer på manuelt kontrollert testsett; andel korrekt detekterte drops og build-ups måles og rapporteres (terskel avtales med Ingve etter første måling `[?]`); analyse gjenopptakbar; resultat reproduserbart.
+
+**Status:** pipelinen, CLI-en, SQLite og PNG-plottet er implementert. CI sjekker BPM og drop på syntetisk lyd, uten modellnedlasting. Et manuelt merket sett på 20–30 låter er ikke målt. Terskelen er fortsatt åpen. Hvordan Ingve kjører det, står i [ANALYSE.md](ANALYSE.md).
 
 ## Fase 2: Hendelsestidslinje + enkel spiller
 **Mål:** kjernen: spiller publiserer framtidshendelser.

@@ -1,6 +1,6 @@
 # Kravspesifikasjon (SPEC)
 
-Sist oppdatert: 2. desember 2026. Status: **utkast v0.1**, basert på samtalen med Ingve og to forundersøkelser (se "Kilder").
+Sist oppdatert: 3. desember 2026. Status: **utkast v0.1**, basert på samtalen med Ingve og to forundersøkelser (se "Kilder").
 
 Konvensjon: **MÅ** = krav, **BØR** = sterkt ønske, **KAN** = valgfritt/senere. `[?]` = ubekreftet eller åpent. Tall merket **(mål, skal måles)** er ønsker, ikke målte verdier.
 
@@ -73,7 +73,7 @@ Hver tilbakemelding BØR ha alvorlighet (info/advarsel/feil) og en foreslått ha
   - **toneart** og **Camelot**-kode,
   - **stems** via Demucs (trommer/bass/vokal/annet) for presisjon og vokal-/trommeinfo,
   - intro/outro-punkter egnet for miksing.
-- M3.3 Analyse lagres **per låt** med nøkkel: ISRC hvis tilgjengelig, ellers filhash (innholdshash). Analyseversjon lagres slik at låter kan omanalyseres når algoritmen endres.
+- M3.3 Analyse lagres **per fil**. Primærnøkkelen er SHA-256 av filbytene (tagger inngår). ISRC lagres og indekseres når taggen finnes, men erstatter ikke hashen: samme ISRC med annen hash (ny master, annet klipp) er en egen rad. Analyseversjon lagres slik at låter kan omanalyseres når algoritmen endres. Se ADR-017.
 - M3.4 MÅ støtte **batch-analyse** av store arkiv (titusener av filer): gjenopptakbar, parallell, kjørbar i bakgrunnen og i Docker uten lyd/skjerm. Kjøretid er `[?]` (tidligere anslag: sekunder per låt med GPU; ikke målt).
 - M3.5 Manuell korrigering BØR være mulig i tekniker-modus (flytte beatgrid, markere drop).
 - M3.6 Metadata (tittel, artist, sjanger, år) leses fra filtagger; ekstern berikelse (MusicBrainz, Last.fm m.fl.) er KAN og kun valgfri og offline-fallback MÅ finnes.
