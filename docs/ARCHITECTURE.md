@@ -50,15 +50,15 @@ Python-prosjektet ligger i `engine/` med src-layout. Importpakken heter `nordlys
 |---|---|---|
 | `library` | Indeksere arkiv, lese tagger, lagre analyse i SQLite | `mutagen`, `sqlite3` |
 | `analysis` | Beats/downbeats, energi, toneart, stems, struktur (egen logikk) | Beat This!, librosa, Demucs, PyTorch, NumPy |
-| `audio` | Dekk, miksing, EQ, time-stretch, utgang | miniaudio eller sounddevice, Rubber Band |
+| `audio` | Dekk, miksing, EQ, time-stretch, utgang | miniaudio (ADR-023), Rubber Band senere |
 | `transitions` | Planlegge overgangstype og tidspunkt | egen kode |
 | `selector` | Neste-låt-valg (Safe/Steered/Exploratory/Manual) | egen kode |
-| `timeline` | Hendelsesbuss, planer, versjonering, OSC/WS-ut | `python-osc` `[?]` |
+| `timeline` | Hendelsesbuss, planer, versjonering, OSC-ut | `python-osc` (ADR-022 for WebSocket) |
 | `director` | Scenebibliotek, antigjentakelse, planlegging mot drops | egen kode |
 | `fixtures` | Evner, klasser, roller, sikkerhetsgrenser, profiler | OFL-data, `pygdtf`, `pymvr` |
 | `dmx` | Universer, rammer, sACN/Art-Net, senere USB | `sacn`, egen Art-Net, `pyftdi` (senere) |
 | `control` | MIDI og web-remote til kommandoer | `mido`/`python-rtmidi` `[?]` |
-| `api` | WebSocket-server for UI/remote | `websockets` eller FastAPI `[?]` |
+| `api` | WebSocket-server for UI/remote | `websockets` (ADR-022). FastAPI kan komme senere |
 | `platform` | **Alle** OS-spesifikke adaptere | `platformdirs` |
 
 Valg merket `[?]` er ikke endelige; avklares i implementasjon og logges i DECISIONS.md.
@@ -76,8 +76,8 @@ Pipeline per fil (idempotent, versjonert). Kommandoen er `nordlys-analyze`. Se [
 ### 2.2 Lydmotor (`audio`)
 - To+ dekk, felles masterklokke i samples; all hendelsestid avledes fra denne.
 - Time-stretch med **Rubber Band**; EQ per dekk (for bass-swap); effektkjede for echo-out.
-- Valg mellom `miniaudio` og `sounddevice` tas i fase 2 etter latenstest (ADR kommer).
-- Lyd-I/O er isolert bak `AudioBackend`-grensesnitt (adapter).
+- Lydbackend er **miniaudio** (ADR-023), valgfritt ekstra `audio`. CI og maskiner uten enhet bruker `NullBackend`.
+- Lyd-I/O er isolert bak `AudioBackend`. OS-enheten åpnes fra `nordlys_engine.platform.miniaudio_output`.
 
 ### 2.3 Overgangsplanlegger og valg av neste låt
 - `TransitionPlanner.plan(current, next, now, mode)` returnerer en `TransitionPlan` (type, startpunkt i takter/sekunder, varighet, tempojustering, EQ-automatisering). Kandidatpunkter er fraseskifter/seksjonsgrenser.
@@ -85,7 +85,7 @@ Pipeline per fil (idempotent, versjonert). Kommandoen er `nordlys-analyze`. Se [
 - "Gå videre nå" kaller planleggeren på nytt og publiserer **ny planversjon**.
 
 ### 2.4 Hendelsesbuss og tidslinje (`timeline`)
-Se pkt. 4. In-process pub/sub (asyncio) + brokere til OSC og WebSocket.
+Se pkt. 4 og [TIDSLINJE.md](TIDSLINJE.md). In-process pub/sub, pluss OSC (`python-osc`) og WebSocket (`websockets`). Bussen kalles på den tråden som publiserer. Abonnenter skal ikke blokkere.
 
 ### 2.5 Lysregissør og lampemodell
 - `Fixture` har `capabilities: set[Capability]`, `role`, `position`, `groups`, `limits`.
@@ -107,18 +107,21 @@ Se pkt. 4. In-process pub/sub (asyncio) + brokere til OSC og WebSocket.
 - To UI-moduser: **Operator** (få kontroller) og **Technician** (bak passord).
 - Web-remote: lettvekts side servert av engine for nettbrett/mobil.
 
-## 4. Hendelsestidslinje: skjemautkast
+## 4. Hendelsestidslinje: `timeline/0.1`
 
-Alle meldinger er JSON. Felter er et **utkast** og kan endres (versjonér med `schema`).
+Skjemaet er fastlagt for fase 2 (ADR-024). JSON Schema ligger i [schemas/timeline-0.1.schema.json](schemas/timeline-0.1.schema.json). Felt, OSC-argumenter og SQLite-tabellene er forklart i [TIDSLINJE.md](TIDSLINJE.md).
+
+Alle meldinger er JSON. `t_ms` er masterklokken i hele millisekunder. `horizon_ms` er hvor langt frem planen gjelder (standard 16 takter). Konsumenter planlegger et drop mot `at_ms`.
 
 ```json
 {
   "schema": "timeline/0.1",
   "type": "drop_in",
-  "t_ms": 123456,
-  "plan_version": 17,
-  "track_id": "isrc:NOXXX2600001",
-  "data": { "bars": 8, "at_ms": 139200, "confidence": 0.82 }
+  "t_ms": 16000,
+  "plan_version": 1,
+  "track_id": "synthetic:grid",
+  "horizon_ms": 16000,
+  "data": { "bars": 8, "at_ms": 32000, "confidence": 1.0 }
 }
 ```
 
@@ -126,25 +129,11 @@ Alle meldinger er JSON. Felter er et **utkast** og kan endres (versjonér med `s
 {
   "schema": "timeline/0.1",
   "type": "beat",
-  "t_ms": 123456,
-  "plan_version": 17,
-  "data": { "bpm": 126.0, "beat_in_bar": 3, "bar": 41, "phrase_bar": 9 }
-}
-```
-
-```json
-{
-  "schema": "timeline/0.1",
-  "type": "transition_in",
-  "t_ms": 123456,
-  "plan_version": 18,
-  "data": {
-    "seconds": 20.0,
-    "kind": "eq_swap",
-    "from_track": "sha256:ab12…",
-    "to_track": "sha256:cd34…",
-    "revises": 17
-  }
+  "t_ms": 1500,
+  "plan_version": 1,
+  "track_id": "synthetic:grid",
+  "horizon_ms": 32000,
+  "data": { "bpm": 120.0, "beat_in_bar": 4, "bar": 1, "phrase_bar": 1 }
 }
 ```
 
@@ -152,21 +141,25 @@ Alle meldinger er JSON. Felter er et **utkast** og kan endres (versjonér med `s
 {
   "schema": "timeline/0.1",
   "type": "energy",
-  "t_ms": 123456,
-  "plan_version": 18,
-  "data": { "now": 0.64, "horizon": [{ "in_ms": 4000, "level": 0.8 }, { "in_ms": 8000, "level": 1.0 }] }
+  "t_ms": 0,
+  "plan_version": 1,
+  "track_id": "synthetic:grid",
+  "horizon_ms": 32000,
+  "data": { "now": 0.2, "horizon": [{ "in_ms": 2000, "level": 0.2 }, { "in_ms": 4000, "level": 0.2 }] }
 }
 ```
 
+`transition_in` fra det gamle utkastet er ikke med i `timeline/0.1`. Den kommer med overgangene.
+
 Regler:
-- `t_ms` er spillerens masterklokke i millisekunder; konsumenter planlegger mot `at_ms`.
-- `plan_version` øker når planen endres; en hendelse med `revises` erstatter tidligere.
-- OSC-adresser speiler `type`, f.eks. `/timeline/drop_in <bars> <at_ms>` (utkast).
-- Horisont (hvor langt frem planen publiseres) er `[?]`; startforslag 16–32 takter.
+- `t_ms` er spillerens masterklokke i millisekunder. For `drop_in` planlegger konsumenten mot `at_ms`.
+- `plan_version` øker når planen endres. Feltet `revises` peker på versjonen som erstattes.
+- OSC-adresser speiler `type`. `drop_in` sendes som `/timeline/drop_in <bars> <at_ms> <t_ms> <confidence>`.
+- Standardhorisonten er 16 takter (ADR-024). Tidslinjen leser `analysis/0.1` fra fase 1-lageret.
 
 ## 5. Datalagring
 
-- **SQLite** for bibliotek og analyse (tabeller: `tracks`, `analyses`, `beats`, `energy`, `sections`, `phrases`, `schema_meta`). Slag og energikurver ligger som JSON-tekst, ikke komprimert BLOB (ADR-017). `transitions_log` kommer med spilleren. Filen er `library.sqlite` i `user_data_dir`.
+- **SQLite** for bibliotek og analyse (tabeller: `tracks`, `analyses`, `beats`, `energy`, `sections`, `phrases`, `schema_meta`). Slag og energikurver ligger som JSON-tekst, ikke komprimert BLOB (ADR-017). Tidslinjen leser samme dokument (ADR-024). `transitions_log` kommer med overgangene. Filen er `library.sqlite` i `user_data_dir`.
 - **MVR-filer** for rigger (lagres som filer, ikke i DB).
 - Innstillinger (TOML/JSON) og app-data i mapper fra `platformdirs` (`user_data_dir`, `user_config_dir`, `user_cache_dir`).
 - Lydfiler ligger der brukeren har dem; de kopieres aldri inn i appens data.
@@ -206,6 +199,11 @@ Regler:
 | NumPy | BSD-3-Clause | OK. Alltid installert |
 | mutagen | GPL-2.0-or-later | OK sammen med GPL-3.0-or-later (ADR-020) |
 | matplotlib | Matplotlib License (PSF-basert) | OK. PNG-eksport; med i analysetillegget og i `dev` |
+| websockets | BSD-3-Clause | OK (ADR-022). Sjekket mot PyPI 17.4 |
+| python-osc | Unlicense | OK. Sjekket mot PyPI 1.10.3 |
+| miniaudio | MIT | Valgfritt `audio`-ekstra (ADR-023). Sjekket mot PyPI 1.73 |
+| sounddevice | MIT | Vurdert, ikke tatt inn. Sjekket mot PyPI 0.5.6 |
+| jsonschema | MIT | Bare dev/test, for å sjekke tidslinjeskjemaet |
 | Rubber Band | **GPL** (kommersiell lisens kan kjøpes) | Forenlig med programmets GPL-3.0-or-later (ADR-012) |
 | Essentia | AGPL / kommersiell, noen modeller ikke-kommersielle | **Unngås** (modellene har ikke-kommersielle vilkår) |
 | madmom | Modeller under ikke-kommersiell lisens | **Unngås** |
@@ -221,8 +219,6 @@ Lisenser for Beat This!, Demucs, diffq, librosa, NumPy, mutagen og matplotlib er
 
 ## 10. Åpne arkitekturspørsmål
 
-- miniaudio vs. sounddevice (latenstest).
-- API-server: `websockets` vs. FastAPI.
-- Sikring av localhost-API og web-remote.
-- Horisont og oppdateringsrate for hendelser.
-- Om Krumhansl–Kessler (ADR-018) skal byttes ut med en bedre toneartsmetode. Essentia er fortsatt ute.
+- Sikring av localhost-API og web-remote (engangstoken).
+- Om Krumhansl–Kessler (ADR-018) skal byttes ut. Essentia er fortsatt ute.
+- FastAPI er ikke med nå (ADR-022) og kan vurderes for HTTP-remoten senere.

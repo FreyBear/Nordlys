@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nordlys-engine"
 version = "0.1.0"
-description = "Nordlys smart DMX light show engine. Phase 1 offline analysis."
+description = "Nordlys smart DMX light show engine. Analysis, timeline and one deck."
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12"
 classifiers = [
@@ -15,18 +15,26 @@ dependencies = [
   "platformdirs>=4.2",
   "numpy>=1.26",
   "mutagen>=1.47",
+  "python-osc>=1.8",
+  "websockets>=13",
 ]
 
 [project.optional-dependencies]
 dev = [
+  "jsonschema>=4.18",
   "mypy>=1.14",
   "pytest>=8.3",
   "ruff>=0.9",
   # PNG timeline tests. Also listed in the analysis extra for a real install.
   "matplotlib>=3.8",
 ]
-# Heavy analysis stack. Default CI installs only the dev extra, never this one.
-# Do not add the demucs "quantized" extra: it pulls diffq (CC BY-NC).
+# Optional playback. CI does not install this; tests use the null backend.
+# miniaudio 1.73 is the version measured in docs/LATENS.md (ADR-023).
+audio = [
+  "miniaudio>=1.73",
+]
+# Heavy analysis stack. Default CI installs only the dev extra, never this one
+# and never audio. Do not add the demucs "quantized" extra: it pulls diffq (CC BY-NC).
 # demucs pins torch<2.3 and numpy<2 on Intel macOS only.
 analysis = [
   "torch>=2.1",

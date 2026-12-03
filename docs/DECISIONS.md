@@ -106,10 +106,28 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 - **Begrunnelse:** CI kan lese WAV uten et innebygd kodekbibliotek. librosa følger med når Beat This! likevel skal installeres.
 - **Konsekvenser:** Uten analysetillegget kan bare PCM WAV analyseres, og da med autokorrelasjon, ikke Beat This!. Avspillingsbackend er fortsatt et åpent spørsmål.
 
+## ADR-022: WebSocket-biblioteket er websockets
+- **Kontekst:** Arkitekturen lot API-serveren stå åpen mellom `websockets` og FastAPI. Fase 2 skal sende tidslinjen ut, og fase 0 manglet motorstatus over WebSocket. Ingve har sagt at FastAPI ikke skal inn nå, og at den kan legges til senere.
+- **Beslutning:** Motorens API i fase 2 er et localhost-WebSocket servert med `websockets` (målt mot 17.4, BSD-3-Clause). Ingen FastAPI. Tatt 2026-12-03.
+- **Begrunnelse:** Tidslinjen er en strøm av JSON-hendelser, ikke et REST-API. `websockets` er rent Python med wheel for Windows, macOS og Linux. Nettbrett-remoten kan senere få HTTP ved siden av, uten å bytte ut tidslinjestrømmen.
+- **Konsekvenser:** `nordlys_engine.api` starter `websockets`. Serveren binder bare `127.0.0.1`. Engangstoken er fortsatt åpen. FastAPI er ikke utelukket for alltid.
+
+## ADR-023: Lydbackend er miniaudio, med null-utgang i CI
+- **Kontekst:** SPEC ber om valg mellom miniaudio og sounddevice etter en latenstest. ADR-021 lot avspillingsbackend stå åpen. Lyd-I/O skal ligge bak `AudioBackend`. CI skal være grønn på tre OS uten lydkort.
+- **Beslutning:** Avspilling går gjennom miniaudio når ekstra `audio` er installert. Ellers, og når enheten ikke lar seg åpne, brukes en ren Python-null-backend som klokker i 10 ms-blokker. sounddevice tas ikke inn. Tatt 2026-12-03 etter målingen i `docs/LATENS.md`.
+- **Begrunnelse:** På en Linux-maskin uten lydkort holdt miniaudio 1.73 sin `Backend.NULL` en forespurt 10 ms-periode (median 10,13–10,14 ms over tre kjøringer, 480 rammer ved 48 kHz). Det er under SPEC-målet på 20–30 ms for den enheten. Wheel finnes for Windows, macOS og Linux og bunter C-biblioteket. API-et bruker `array.array`. sounddevice 0.5.6 feilet uten NumPy, har ingen manylinux-wheel (Linux trenger systemets libportaudio), og hadde ingen klokket enhet å måle mot.
+- **Konsekvenser:** `pip install -e "./engine[audio]"` legger inn miniaudio. CI installerer det ikke. `--backend null` tvinger null-utgang. `--backend auto` prøver miniaudio og faller tilbake. Lydutgang mot et fysisk lydkort er ikke målt. OS-kallet ligger i `nordlys_engine.platform.miniaudio_output`.
+
+## ADR-024: Tidslinjen leser fase 1-lageret
+- **Kontekst:** Fase 2 trenger et skjema for hendelsene, og må lese analysen fase 1 allerede lagrer. Et utkast på tidslinjegrenen foreslo egne tabeller med ett taktslag per rad. Det skjemaet er ikke det fase 1 skriver.
+- **Beslutning:** Tatt 2026-12-03. Tidslinjen leser `LibraryStore.get_document` og tabellene fra ADR-017 (`tracks`, `analyses`, `beats`, `energy`, `sections`, `phrases`). Dokumentet er `analysis/0.1`. Det finnes ikke et andre SQLite-skjema. Hendelsesskjemaet ut mot lys og UI er `timeline/0.1` (JSON Schema i `docs/schemas/timeline-0.1.schema.json`, forklart i `docs/TIDSLINJE.md`). Standardhorisonten er 16 takter. `drop_in` teller downbeats fra lageret frem til droppet. Tett energikurve samples på downbeats; en kurve som allerede er omtrent ett punkt per takt beholdes som den er.
+- **Begrunnelse:** Fase 1 eier lageret. Tidslinjen skal publisere det som faktisk ble analysert, ikke en antatt tabell.
+- **Konsekvenser:** Utkastet med egne beat-rader er trukket. `track_id` på hendelsen er `isrc:<kode>` når ISRC finnes, ellers `hash:<sha256>`. 16 takter er et startvalg, ikke en tunet verdi.
+
 ## Åpne beslutninger (ikke tatt)
-- Lydbackend: miniaudio vs. sounddevice.
-- API-server-bibliotek (`websockets` eller FastAPI).
 - Om toneartsmetoden i ADR-018 skal byttes ut.
 - Strobe-grense (verdi) og failsafe-oppførsel.
 - Maskinvare: hvilke lamper/DMX-grensesnitt Ingve har; GPU.
 - Terskel for hvor stor andel drops og build-ups som er "godt nok" (veikartet, etter første måling på ekte låter).
+- Engangstoken for localhost-API-et.
+- UI-språk. Skallet er fortsatt engelsk.

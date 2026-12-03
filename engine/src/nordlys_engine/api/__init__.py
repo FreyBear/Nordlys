@@ -1,6 +1,9 @@
 """UI and remote API.
 
-Future responsibility: a localhost WebSocket/JSON server shared with the tablet
-remote. The server library (``websockets`` or FastAPI) is not chosen.
-Phase 0 has no behaviour.
+Phase 2 serves timeline JSON on a localhost WebSocket using the
+``websockets`` library (ADR-022). The tablet remote can add HTTP later.
 """
+
+from nordlys_engine.api.server import RunningServer, start_server, status_event
+
+__all__ = ["RunningServer", "start_server", "status_event"]

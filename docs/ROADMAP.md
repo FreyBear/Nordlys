@@ -24,6 +24,8 @@ Sist oppdatert: 3. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 - Monitor-UI som viser hendelser.
 **Akseptkriterier:** `beat`, `bar`, `phrase`, `drop_in`, `energy` publiseres korrekt mot analysen; timing og latens **måles og dokumenteres** (mål i SPEC pkt. 10); dokumentert skjema.
 
+**Status 3. desember 2026:** Skjema `timeline/0.1`, intern buss, OSC, WebSocket, ett dekk (spill/pause/spol) og monitor-UI er implementert. Tidslinjen leser fase 1-lageret (`analysis/0.1`). Målingene står i [LATENS.md](LATENS.md). Lyd mot et fysisk lydkort og lyd-til-lys via DMX er ikke målt.
+
 ## Fase 3: DMX-ut, lampemodell, ~10 scener og DJ-knapper
 **Mål:** et første fungerende lysshow.
 - sACN/Art-Net, `NullOutput`/`PreviewOutput`, fixture-modell med evner, fallbacks og **sikkerhetsgrenser** (inkl. strobe).

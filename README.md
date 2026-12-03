@@ -1,6 +1,6 @@
 # Nordlys Smart DMX-lysshow
 
-> Status: **fase 1-prototype** (3. desember 2026). Offline-analyse (BPM, slag, fraser, energi, drop) kan kjøres fra kommandolinjen. Avspilling og DMX er ikke implementert.
+> Status: **fase 1 og 2** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og spiller ett dekk. Skallet viser transport og hendelser over WebSocket. DMX og 3D-planlegger er ikke med ennå.
 
 ## Visjon
 
@@ -32,11 +32,27 @@ Spilleren er hjernen: den analyserer musikken og mater lyset. DJ-en har bare noe
 - [docs/ROADMAP.md](docs/ROADMAP.md): faser og akseptkriterier
 - [docs/DECISIONS.md](docs/DECISIONS.md): beslutningslogg (ADR)
 - [docs/ANALYSE.md](docs/ANALYSE.md): kjøre analysen på en musikmappe
+- [docs/TIDSLINJE.md](docs/TIDSLINJE.md): skjema `timeline/0.1`
+- [docs/LATENS.md](docs/LATENS.md): målte tider fra fase 2
 - [AGENTS.md](AGENTS.md): instrukser til AI-kodeagenter (engelsk)
 
 ## Utvikling
 
-Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Skallet viser fortsatt en plassholder og snakker ikke med motoren. Analysemotoren kan kjøres for seg. Agentinstrukser står i [AGENTS.md](AGENTS.md).
+Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Agentinstrukser står i [AGENTS.md](AGENTS.md).
+
+Monitoren og motoren startes hver for seg. I ett terminalvindu, med miljøet aktivt:
+
+```bash
+python -m nordlys_engine --serve --demo --backend null
+```
+
+`--demo` lager en syntetisk WAV, kjører fase 1-analysen på den og laster resultatet. `--backend null` spiller uten lydkort. Deretter, i `app/`:
+
+```bash
+npm run dev
+```
+
+Skallet kobler til `ws://127.0.0.1:8765`. Et annet WebSocket-endepunkt kan settes med `?ws=` i adressen.
 
 ### Motor (Python 3.12)
 
@@ -52,7 +68,7 @@ Aktiver miljøet med `source .venv/bin/activate` på Linux og macOS, eller `.ven
 python -m pip install -e "./engine[dev]"
 ```
 
-CI installerer ikke ekstra `analysis`. Det trengs for ekte musikk (Beat This!, librosa, matplotlib, og Demucs hvis du vil ha stems). WAV kan analyseres uten det, med en enklere slagfølger. Slik du kjører det på en mappe, står i [docs/ANALYSE.md](docs/ANALYSE.md).
+CI installerer ikke ekstra `analysis` eller `audio`. `analysis` trengs for ekte musikk (Beat This!, librosa, matplotlib, og Demucs hvis du vil ha stems). WAV kan analyseres uten det, med en enklere slagfølger. Slik du kjører det på en mappe, står i [docs/ANALYSE.md](docs/ANALYSE.md). CI spiller gjennom null-backend.
 
 ```bash
 python -m pip install -e "./engine[analysis]"

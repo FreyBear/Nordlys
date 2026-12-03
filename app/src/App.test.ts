@@ -1,11 +1,104 @@
-import { render, screen } from "@testing-library/svelte";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.svelte";
 
+class FakeSocket {
+  static readonly OPEN = 1;
+  static instances: FakeSocket[] = [];
+  url: string;
+  sent: string[] = [];
+  readyState = 0;
+  onopen: ((event: Event) => void) | null = null;
+  onmessage: ((event: MessageEvent<string>) => void) | null = null;
+  onclose: ((event: Event) => void) | null = null;
+
+  constructor(url: string) {
+    this.url = url;
+    FakeSocket.instances.push(this);
+  }
+
+  send(data: string): void {
+    this.sent.push(data);
+  }
+
+  close(): void {
+    this.readyState = 3;
+    this.onclose?.(new Event("close"));
+  }
+
+  open(): void {
+    this.readyState = 1;
+    this.onopen?.(new Event("open"));
+  }
+
+  receive(data: unknown): void {
+    this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(data) }));
+  }
+}
+
 describe("App", () => {
-  it("shows the phase 0 placeholder", () => {
+  beforeEach(() => {
+    FakeSocket.instances = [];
+    vi.stubGlobal("WebSocket", FakeSocket);
+  });
+
+  it("shows engine status, transport and a live beat", async () => {
     render(App);
+    await tick();
     expect(screen.getByRole("heading", { name: "Nordlys" }).textContent).toBe("Nordlys");
-    expect(screen.getByText("Phase 0 shell. The engine is not connected.")).toBeTruthy();
+    expect(screen.getByText("Connecting to ws://127.0.0.1:8765")).toBeTruthy();
+
+    const socket = FakeSocket.instances[0];
+    expect(socket).toBeTruthy();
+    socket.open();
+    await tick();
+    socket.receive({
+      schema: "timeline/0.1",
+      type: "status",
+      t_ms: 0,
+      plan_version: 1,
+      track_id: "synthetic:grid",
+      horizon_ms: 32_000,
+      data: {
+        engine: "nordlys-engine",
+        version: "0.0.0",
+        transport: "stopped",
+        position_ms: 0,
+        ready: true,
+        duration_ms: 64_000,
+        backend: "null",
+        sample_rate: 48_000,
+      },
+    });
+    socket.receive({
+      schema: "timeline/0.1",
+      type: "beat",
+      t_ms: 0,
+      plan_version: 1,
+      track_id: "synthetic:grid",
+      horizon_ms: 32_000,
+      data: { bpm: 120, beat_in_bar: 1, bar: 1, phrase_bar: 1 },
+    });
+    await tick();
+
+    expect(screen.getByText("Connected — nordlys-engine 0.0.0 (ready)")).toBeTruthy();
+    expect(screen.getByText(/Transport: stopped/)).toBeTruthy();
+    expect(screen.getByText("bar 1 beat 1 · 120 BPM")).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(socket.sent).toEqual(['{"command":"play"}']);
+
+    socket.receive({
+      schema: "timeline/0.1",
+      type: "state",
+      t_ms: 0,
+      plan_version: 1,
+      track_id: "synthetic:grid",
+      horizon_ms: 32_000,
+      data: { transport: "playing", position_ms: 0 },
+    });
+    await tick();
+    expect(screen.getByText(/Transport: playing/)).toBeTruthy();
   });
 });
