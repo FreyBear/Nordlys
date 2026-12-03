@@ -9,7 +9,19 @@
   "properties": {
     "schema": { "const": "timeline/0.1" },
     "type": {
-      "enum": ["beat", "bar", "phrase", "drop_in", "section", "energy", "state", "status", "error"]
+      "enum": [
+        "beat",
+        "bar",
+        "phrase",
+        "drop_in",
+        "section",
+        "energy",
+        "state",
+        "status",
+        "error",
+        "transition_in",
+        "track_change"
+      ]
     },
     "t_ms": { "type": "integer", "minimum": 0 },
     "plan_version": { "type": "integer", "minimum": 1 },
@@ -54,6 +66,14 @@
     {
       "if": { "properties": { "type": { "const": "error" } }, "required": ["type"] },
       "then": { "properties": { "data": { "$ref": "#/$defs/error" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "transition_in" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/transitionIn" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "track_change" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/trackChange" } } }
     }
   ],
   "$defs": {
@@ -170,6 +190,28 @@
       "required": ["message"],
       "properties": {
         "message": { "type": "string", "minLength": 1 }
+      }
+    },
+    "transitionIn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "seconds", "at_ms", "duration_ms", "to_track"],
+      "properties": {
+        "kind": { "enum": ["crossfade", "bass_swap", "echo_out", "cut"] },
+        "seconds": { "type": "number", "minimum": 0 },
+        "at_ms": { "type": "integer", "minimum": 0 },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "to_track": { "type": "string" },
+        "to_energy": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "trackChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from_track", "to_track"],
+      "properties": {
+        "from_track": { "type": "string" },
+        "to_track": { "type": "string" }
       }
     }
   }

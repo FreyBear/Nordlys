@@ -148,9 +148,26 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 - **Begrunnelse:** En tapt nettbrett-forbindelse skal ikke etterlate blackout, blitz eller punch. `mido` kan lese meldinger uten maskinvare, så CI ikke trenger et MIDI-grensesnitt. Motor-API-et forblir på localhost (ADR-022). Remoten er den som kan nå et nettbrett, og bare når PIN er satt.
 - **Konsekvenser:** SPEC-raden for instant black er momentary, med tydelig merking mens den holdes. En låsbar blackout kan legges til senere hvis Ingve vil ha den. Engangstoken for localhost-API-et er fortsatt åpen.
 
+## ADR-029: Failsafe holder, så dempet arbeidslys
+- **Kontekst:** SPEC M8.4 lot failsafe stå åpen. Ingve har bestemt at lysene skal holde siste look et par sekunder og så tone rolig til et dempet, statisk arbeidslys. Aldri bråsvart, og aldri en strobe eller en bevegelse som blir stående. Det må virke selv om Python-prosessen til motoren har krasjet.
+- **Beslutning:** Tatt 2026-12-03. Standard er hold i 2,5 sekunder, fade i 4 sekunder, arbeidslys på 18 % i varmhvit (fargekanaler 255, 176, 69, dimmer på 18 %). En egen prosess, `nordlys-dmx-keeper`, eier sACN- eller Art-Net-sokkelen. Motoren sender rammer til den på UDP `127.0.0.1`. Når rammene har vært borte i 100 ms, tvinges strobe-kanaler til åpen shutter og pan/tilt fryses. Resten av looket holdes ut de 2,5 sekundene regnet fra siste ramme, og intensitet og farge tones til arbeidslyset. Keeperen startes i egen økt, så den lever videre når motoren dør. `--no-keeper` sender rett fra motoren og overlever ikke et krasj. Lampens egen DMX-loss-innstilling er et tillegg, beskrevet i [LYS.md](LYS.md).
+- **Begrunnelse:** En krasjet motor kan ikke tone ned selv. sACN og Art-Net toner ikke ned når avsenderen blir borte; strømmen stopper. Å holde en strobe-kanal ville latt lampen blinke videre.
+- **Konsekvenser:** `--output sacn` og `--output artnet` går gjennom keeperen. Forhåndsvisningen blir i motorprosessen. Tester bruker `NullOutput` eller keeper mot `127.0.0.1`. Skallet viser de samme tidene og sender ikke DMX selv.
+
+## ADR-030: Time-stretch med pedalboard, overlap-add uten ekstra
+- **Kontekst:** SPEC ber om Rubber Band. `pyrubberband` 0.4.0 (ISC, sjekket mot PyPI 2026-12-03) er bare et sdist som kaller `rubberband`-programmet. Det programmet er ikke et pip-hjul og er ikke med på CI for alle tre OS. Pakken `rubberband` 1.0.2 er et sdist uten hjul, og egen README sier macOS og Linux, Windows uprøvd, og krever systemets librubberband. `pedalboard` 0.9.26 (GPL-3.0, Spotify) har hjul for Linux, macOS og Windows. `time_stretch` bruker Rubber Band (GPL-2.0-or-later) og FFTW (GPL-2.0-or-later). Sjekket mot PyPI og pedalboards lisensside 2026-12-03.
+- **Beslutning:** Tatt 2026-12-03. Time-stretch går gjennom `pedalboard.time_stretch` når ekstra `mix` er installert. `stretch_factor` er avspillingstakt: 2.0 halverer lengden og beholder tonehøyden. CI installerer ikke pedalboard. Uten ekstra brukes et vindu-basert overlap-add, så tester og maskiner uten native bibliotek fortsatt kan beatmatche. Det er ikke Rubber Bands kvalitet. EQ i mikseren er biquad-filtre fra Audio EQ Cookbook (offentlig eiendom), så klikk-testen og live-miksen er samme kode med og uten ekstra. Maks tempoendring er 8 % (ADR-031).
+- **Begrunnelse:** Ingve vil ha et etablert bibliotek, lisens som tåler GPL-3.0, og hjul på tre OS. CI skal være grønn uten native tillegg.
+- **Konsekvenser:** `pip install -e "./engine[mix]"` legger inn pedalboard. Lyttetesten bør kjøres med det ekstra. Overlap-add er bare fallback.
+
+## ADR-031: Overgang på neste frase, og nivåenes vekter
+- **Kontekst:** Fase 4 skal legge overganger på fraseskifter og gi fire nivåer som velger målbart ulikt. Lengder, tempo-tak og vekter var ikke tallfestet.
+- **Beslutning:** Tatt 2026-12-03 som startverdier, ikke et tunet show. Overgangen starter på neste frasegrense etter nå. Et drop på den grensen blir cut: 8 ms equal-power i lyden, og lyset blander over ett taktslag. Outro, breakdown og break blir echo-out over 4 takter. Camelot-avstand 0 eller 1 blir bass-swap over 4 takter. Ellers equal-power crossfade over 8 takter. «Gå videre nå» øker `plan_version`, setter `revises`, og publiserer `transition_in` på `timeline/0.1`. Safe holder seg innen 3 % BPM (halv- og dobbelttempo brettes inn), Camelot-avstand høyst 1, og energiforskjell høyst 0,15, og foretrekker intro, outro eller break. Steered åpner til 8 % BPM og Camelot høyst 2, og vekter energien i den retningen DJ-en ba om. Exploratory maksimerer overraskelse innen 12 % BPM og Camelot høyst 2. Manual returnerer den valgte låten uten poeng.
+- **Begrunnelse:** Frasegrensen er kravet. Tallene er små nok til at Safe og Exploratory ikke velger det samme sporet i testsettet, og store nok til at en vanlig house-låt kan møtes.
+- **Konsekvenser:** `transitions_log` ligger i bibliotekets SQLite (skjemaversjon 2). Lysblandingen kjører i overgangsvinduet og viker for momentary DJ-knapper og for hold. Et planlagt drop viker for en pågående låtovergang. Ingve kan endre tallene senere.
+
 ## Åpne beslutninger (ikke tatt)
 - Om toneartsmetoden i ADR-018 skal byttes ut.
-- Failsafe når motoren dør.
 - Pan/tilt-hastighet og dimmer-slew som standardtall (porten finnes, standard er usatt).
 - Om instant black også skal kunne låses med vilje.
 - Maskinvare: hvilke lamper/DMX-grensesnitt Ingve har; GPU.

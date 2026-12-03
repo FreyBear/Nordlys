@@ -44,6 +44,8 @@ Sist oppdatert: 3. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 - Lysovergang følger låtovergang.
 **Akseptkriterier:** overganger ligger på fraseskifter; ingen hørbare klikk/feil (lyttetest av Ingve); "gå videre nå" gir overgang på neste gode punkt og oppdatert tidslinje; nivåene gir målbart ulike valg (enhetstester på selector).
 
+**Status 3. desember 2026:** To eller flere dekk, time-stretch (pedalboard/Rubber Band når ekstra `mix` er med, ellers overlap-add) og EQ. Overgangstyper: beatmatchet crossfade, bass-swap, echo-out og cut on drop, alle på neste frasegrense. «Gå videre nå» øker `plan_version` og publiserer `transition_in`. Nivåene Safe, Steered, Exploratory og Manual er enhetstestet og velger ulike spor. Lyset blander under låtovergangen. Klikk sjekkes automatisk på syntetisk lyd. Lyttetesten er Ingves. Failsafe ved motorkrasj er med (ADR-029).
+
 ## Fase 5: 3D-planlegger og riggfeedback
 **Mål:** plassering, roller, tilbakemelding og live simulator uten lamper.
 - Three.js-scene, plassering/patch, MVR import/eksport (`pymvr`), GDTF/OFL-bibliotek.

@@ -57,6 +57,22 @@ Blackout, punch, blitz og build-up virker bare mens de holdes. Mister forbindels
 
 Et enkelt MIDI-kart ligger i motoren (noter 36–49 og CC 1–3). Å åpne en fysisk port krever ekstra `midi` (`python-rtmidi`) og er ikke med i CI.
 
+## Failsafe når motoren dør
+
+sACN og Art-Net fra `--serve` går til en egen prosess, `nordlys-dmx-keeper`, som eier nettverkssokkelen. Motoren sender rammer til den på `127.0.0.1`. Stopper rammene, holder keeperen siste look i 2,5 sekunder og toner så til et dempet varmhvitt arbeidslys (18 %) på 4 sekunder. Strobe tvinges av med en gang strømmen er dømt død (100 ms uten ramme). Pan og tilt fryses, så hodene ikke fortsetter å sveipe. Det blir aldri bråsvart.
+
+`--no-keeper` sender rett fra motoren. Da dør lyset sammen med prosessen.
+
+Keeperen hjelper ikke hvis den også dør, eller hvis lampen aldri fikk en strøm. Sett derfor lampens egen DMX-loss (noen menyer sier «DMX fail», «hold», «blackout» eller «preset»):
+
+- Velg et dempet, statisk scenevalg på lampen når den har et. Varmhvit og lav intensitet passer til arbeidslyset.
+- Ikke velg blackout ved signaltap. Det er det bråsvartet failsafe skal unngå.
+- «Hold last look» er bare et tillegg. Hvis både motor og keeper dør mens siste ramme var en strobe, kan lampen fortsette å blinke. Keeperen er den som skrur av stroben.
+- sACN-mottakere slipper en kilde som har stilnet. Hva lampen gjør da, er lampens innstilling, ikke Nordlys.
+- Art-Net har ingen felles oppførsel ved signaltap. Node og lampe bestemmer. Samme råd: dempet scene, ikke svart.
+
+Forhåndsvisningen i skallet følger motoren og forsvinner med den. Nettverkslyset gjør ikke det.
+
 ## Hva som ikke er med
 
-3D-rom, MVR og simulator med stråler er fase 5. Failsafe når motoren krasjer, er ikke valgt. Pan/tilt-hastighet kan settes per lampe, men har ingen standardverdi ennå.
+3D-rom, MVR og simulator med stråler er fase 5. Pan/tilt-hastighet kan settes per lampe, men har ingen standardverdi ennå.

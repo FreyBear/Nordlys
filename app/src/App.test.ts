@@ -125,4 +125,14 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "House light" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "birthday" })).toBeTruthy();
   });
+
+  it("asks the engine to go to the next track", async () => {
+    render(App);
+    await tick();
+    const socket = FakeSocket.instances[0];
+    socket.open();
+    await tick();
+    await fireEvent.click(screen.getByRole("button", { name: "Go to next" }));
+    expect(socket.sent).toContain('{"command":"go_next"}');
+  });
 });

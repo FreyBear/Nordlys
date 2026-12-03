@@ -22,6 +22,8 @@ from nordlys_engine.audio.player import Player
 from nordlys_engine.control.remote import start_remote
 from nordlys_engine.director.show import Show
 from nordlys_engine.dmx.artnet_output import ArtNetOutput
+from nordlys_engine.dmx.failsafe import plan_to_json, plans_from_patch
+from nordlys_engine.dmx.keeper import KeeperClient, ensure_keeper
 from nordlys_engine.dmx.output import NullOutput, PreviewOutput
 from nordlys_engine.dmx.sacn_output import SacnOutput
 from nordlys_engine.dmx.safety import ShowSafety
@@ -47,6 +49,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--no-osc", action="store_true")
     parser.add_argument("--backend", default="auto", choices=("auto", "null", "miniaudio"))
     parser.add_argument("--output", default="null", choices=("null", "preview", "sacn", "artnet"))
+    parser.add_argument(
+        "--no-keeper",
+        action="store_true",
+        help="send network DMX from this process (no crash failsafe)",
+    )
     parser.add_argument("--sacn-destination", default="127.0.0.1")
     parser.add_argument("--sacn-multicast", action="store_true")
     parser.add_argument("--artnet-host", default="127.0.0.1")
@@ -98,6 +105,8 @@ async def _serve(args: argparse.Namespace) -> None:
         show = Show(
             library_fixtures, patched, output, safety=ShowSafety(max_strobe_hz=args.strobe_hz)
         )
+        if isinstance(output, KeeperClient) and patched:
+            output.send_config(plan_to_json(plans_from_patch(patched, library_fixtures)))
         show.attach(player.bus)
         if args.demo:
             wav_path = library.parent / "demo.wav"
@@ -153,16 +162,29 @@ async def _serve(args: argparse.Namespace) -> None:
 
 def _open_output(
     args: argparse.Namespace,
-) -> NullOutput | PreviewOutput | SacnOutput | ArtNetOutput:
-    """Network DMX stays off unless the operator asks for it."""
+) -> NullOutput | PreviewOutput | SacnOutput | ArtNetOutput | KeeperClient:
+    """Network DMX stays off unless the operator asks for it.
+
+    sACN and Art-Net go through the keeper process unless ``--no-keeper``
+    is set. The keeper keeps the last look, then the work light, if this
+    process stops sending.
+    """
     if args.output == "null":
         return NullOutput()
     if args.output == "preview":
         return PreviewOutput()
     if args.output == "sacn":
-        return SacnOutput(args.sacn_destination, multicast=args.sacn_multicast)
+        if args.no_keeper:
+            return SacnOutput(args.sacn_destination, multicast=args.sacn_multicast)
+        return ensure_keeper(
+            output="sacn",
+            destination=args.sacn_destination,
+            multicast=args.sacn_multicast,
+        )
     if args.output == "artnet":
-        return ArtNetOutput(args.artnet_host)
+        if args.no_keeper:
+            return ArtNetOutput(args.artnet_host)
+        return ensure_keeper(output="artnet", destination=args.artnet_host)
     raise ValueError(f"unknown output {args.output}")
 
 

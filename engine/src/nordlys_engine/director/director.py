@@ -7,7 +7,7 @@ skipped so the same look does not repeat immediately.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from nordlys_engine.director.scenes import AUTOMATIC_SCENES, SceneSpec
 from nordlys_engine.timeline.events import SCHEMA, Event
@@ -18,10 +18,16 @@ BUILD_BARS = 8
 
 @dataclass(frozen=True)
 class Decision:
-    """The scene in force at one playhead position, and why."""
+    """The scene in force at one playhead position, and why.
+
+    During a song transition ``blend`` moves from 0 to 1 and
+    ``incoming_scene_id`` is the look being mixed in.
+    """
 
     scene_id: str
     reason: str
+    blend: float = 0.0
+    incoming_scene_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -55,6 +61,14 @@ class _Phrase:
     bars: int
 
 
+@dataclass
+class _Transition:
+    at_ms: int
+    duration_ms: int
+    to_energy: float
+    incoming_scene: str | None = None
+
+
 class Director:
     """Holds the look-ahead it has seen and picks a scene for a playhead."""
 
@@ -69,6 +83,7 @@ class Director:
         self._energy: dict[int, float] = {}
         self._drops: set[int] = set()
         self._scene_id: str | None = None
+        self._transition: _Transition | None = None
         self._phrase = -1
         self._locked_phrase: int | None = None
         self._recent: tuple[str, ...] = ()
@@ -121,6 +136,29 @@ class Director:
             self._drops.add(happened)
         elif kind == "energy":
             self._energy[happened] = min(1.0, max(0.0, _number(data.get("now"), 0.5)))
+        elif kind == "transition_in":
+            at_ms = data.get("at_ms")
+            duration_ms = data.get("duration_ms")
+            if (
+                not isinstance(at_ms, bool)
+                and isinstance(at_ms, int)
+                and not isinstance(duration_ms, bool)
+                and isinstance(duration_ms, int)
+                and duration_ms > 0
+            ):
+                self._transition = _Transition(
+                    at_ms,
+                    duration_ms,
+                    min(1.0, max(0.0, _number(data.get("to_energy"), 0.5))),
+                )
+        elif kind == "track_change":
+            self._transition = None
+            self._beats.clear()
+            self._phrases.clear()
+            self._energy.clear()
+            self._drops.clear()
+            self._phrase = -1
+            self._locked_phrase = None
 
     def bar_ms_at(self, position_ms: int, tap_bpm: float | None, tap_anchor_ms: int | None) -> int:
         """Bar length at this playhead, including a tap-tempo override."""
@@ -144,6 +182,11 @@ class Director:
             return Decision("build_ramp", "button_build")
         if button_hit_until is not None and position_ms < button_hit_until:
             return Decision("drop_hit", "button_hit")
+        blending = self._blending(position_ms)
+        if blending is not None:
+            if hold and self._scene_id is not None:
+                return Decision(self._scene_id, "hold")
+            return blending
         drop = self._covering_drop(position_ms)
         if drop is not None:
             if drop <= position_ms < drop + self.music.bar_ms:
@@ -166,6 +209,38 @@ class Director:
             self._adopt(chosen, phrase, lock=False)
             return Decision(chosen, "phrase")
         return Decision(self._scene_id, "phrase")
+
+    def _blending(self, position_ms: int) -> Decision | None:
+        window = self._transition
+        if window is None:
+            return None
+        if position_ms >= window.at_ms + window.duration_ms:
+            if window.incoming_scene is not None:
+                self._scene_id = window.incoming_scene
+                self._phrase = self.music.phrase
+            self._transition = None
+            return None
+        if position_ms < window.at_ms:
+            return None
+        if self._scene_id is None:
+            self._scene_id = self._choose(0.5, avoid=None)
+        if window.incoming_scene is None:
+            window.incoming_scene = self._scene_for_energy(window.to_energy)
+        blend = (position_ms - window.at_ms) / window.duration_ms
+        return Decision(
+            self._scene_id,
+            "transition",
+            blend=min(1.0, max(0.0, blend)),
+            incoming_scene_id=window.incoming_scene,
+        )
+
+    def _scene_for_energy(self, energy: float) -> str:
+        saved = self.music
+        self.music = replace(saved, energy=energy)
+        try:
+            return self._choose(0.5, avoid=self._scene_id)
+        finally:
+            self.music = saved
 
     def _adopt(self, scene_id: str, phrase: int, *, lock: bool) -> None:
         if scene_id != self._scene_id:

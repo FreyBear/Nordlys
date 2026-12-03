@@ -4,7 +4,9 @@
   import {
     eventSummary,
     formatPosition,
+    goNextCommand,
     initialMonitorState,
+    levelCommand,
     pauseCommand,
     playCommand,
     reduceMonitor,
@@ -132,7 +134,7 @@
       return `Connecting to ${current.url}`;
     }
     if (current.connection === "closed") {
-      return `Disconnected from ${current.url}`;
+      return `Disconnected from ${current.url}. Lights hold, then a dim work light.`;
     }
     const engine = current.engineLabel === "" ? "engine" : current.engineLabel;
     const ready = current.ready ? "ready" : "not ready";
@@ -158,6 +160,24 @@
   <div class="controls">
     <button type="button" onclick={() => send(playCommand())} disabled={!connected}>Play</button>
     <button type="button" onclick={() => send(pauseCommand())} disabled={!connected}>Pause</button>
+    <label>
+      Next-track level
+      <select
+        disabled={!connected}
+        onchange={(event) => {
+          const target = event.currentTarget;
+          if (target instanceof HTMLSelectElement) {
+            send(levelCommand(target.value));
+          }
+        }}
+      >
+        <option value="safe">Safe</option>
+        <option value="steered">Steered</option>
+        <option value="exploratory">Exploratory</option>
+        <option value="manual">Manual</option>
+      </select>
+    </label>
+    <button type="button" onclick={() => send(goNextCommand())} disabled={!connected}>Go to next</button>
     <button type="button" onclick={() => connect(state.url)} disabled={state.connection === "connecting"}>
       Reconnect
     </button>
