@@ -57,7 +57,7 @@ Hver tilbakemelding BØR ha alvorlighet (info/advarsel/feil) og en foreslått ha
 - M2.4 **Sikkerhetsgrenser** (konfigurerbare per lampe/rolle/rigg, håndheves i DMX-laget, ikke bare i scenene):
   - maks intensitet (globalt og per lampe),
   - pan/tilt-grenser og forbudte soner (f.eks. ikke mot publikums øyehøyde),
-  - **strobe-frekvensgrense** av hensyn til fotosensitiv epilepsi. Rapportene nevner ca. **3 Hz** som grense der det kreves; endelig verdi og juridiske krav er `[?]` og MÅ avklares før publikumsbruk. Grensen MÅ gjelde alle veier til strobe (scener, blitz-knapp, fallback-blink),
+  - **strobe-frekvensgrense** av hensyn til fotosensitiv epilepsi. Standard maks er **10 blink i sekundet**. Innstillingen kan senkes, og **3 Hz** er verdien for et følsomt publikum. Grensen kan ikke settes over 10. Den gjelder alle veier til strobe (scener, blitz-knapp, fallback-blink). Se ADR-025. Juridiske krav ut over denne produktinnstillingen er fortsatt `[?]`,
   - maks pan/tilt-hastighet og slew-rate for dimmere (skåner lamper og øyne).
 - M2.5 Alle DJ-knapper MÅ passere gjennom sikkerhetslaget.
 - M2.6 Lampeprofiler MÅ valideres ved import; ukjente kanaltyper ignoreres med advarsel. Hver ny lampe BØR testes manuelt (dårlige profiler gir feil oppførsel).
@@ -127,7 +127,7 @@ Valgt liste (12 funksjoner; beslutning 2. des. 2026):
 | # | Kontroll | Type | Oppførsel |
 |---|----------|------|-----------|
 | 1 | Master fade | fader | Én fader for total lysstyrke (erstatter fade up/down-knapper) |
-| 2 | Instant black | knapp (toggle) | Umiddelbar blackout; tydelig farge og tilbakemelding når aktiv |
+| 2 | Instant black | knapp (momentary) | Umiddelbar blackout mens den holdes; tydelig merking. Slippes ved slipp og hvis klienten kobles fra (ADR-028) |
 | 3 | Punch | flash (kun mens holdt) | Kort kraftig fullt utslag; kan aldri bli stående på |
 | 4 | Blitz/strobe | flash (kun mens holdt) | Strobe innenfor sikkerhetsgrensen; kan aldri bli stående på |
 | 5 | Energi | fader (eller +/−) | Ber regissøren om mer/roligere, styrer ikke direkte |
@@ -185,15 +185,15 @@ Tallene i tabellen er mål, ikke en garanti. Fase 2 har målt programvarestien o
 ## 12. Åpne spørsmål
 
 1. **Latensmål:** programvarestien er målt i fase 2 ([LATENS.md](LATENS.md)). Fysisk lydkort og DMX gjenstår (pkt. 10).
-2. Maks strobe-frekvens og regelkrav for publikum.
+2. Maks strobe er besluttet som produktinnstilling: 10 Hz standard, 3 Hz for følsomt publikum (ADR-025). Juridiske krav ut over det er `[?]`.
 3. Hvilke lamper og DMX-grensesnitt har Ingve (ikke avklart i samtalen)?
 4. Kun privat/undervisning, eller salg senere?
 5. Hvilke sjangre spilles mest (påvirker scener og analyse)?
 6. Hvor stort er arkivet og i hvilket format?
 7. GPU: har Ingves utviklingsmaskin NVIDIA? (spørsmålet ble stilt, ikke besvart.)
 8. UI-språk.
-9. Lisens/pakking av OFL-data og GDTF-profiler som følger med.
-10. Autentisering av web-remote.
+9. OFL-repoets LICENSE er MIT (sjekket 2026-12-03, ADR-027). Korpuset er ikke pakket med programmet ennå. GDTF-profiler som følger med, er fortsatt `[?]`.
+10. Web-remoten bruker PIN og er av til PIN er satt (ADR-028). Engangstoken for localhost-API-et er fortsatt `[?]`.
 11. Failsafe-oppførsel ved motorkrasj.
 12. Spesifikke åpne punkter i kartleggingen merket `?` (f.eks. MVR-støtte i QLC+, enkelte funksjoner i lukkede programmer) er ikke bekreftet.
 13. Hva er "sjangertilpasning" i detalj: skal regissøren velge palett/stil per sjanger?

@@ -2,6 +2,7 @@
 
 Phase 1 analyses audio offline (``nordlys-analyze``). Phase 2 plays one deck
 and publishes a ``timeline/0.1`` look-ahead from that SQLite analysis.
+Phase 3 renders that look-ahead to DMX through a safety gate.
 """
 
 from importlib.metadata import PackageNotFoundError, version

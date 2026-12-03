@@ -1,5 +1,23 @@
 """Fixture model.
 
-Future responsibility: capabilities, roles, limits, and GDTF/OFL profiles.
-Safety limits are enforced before DMX output. Phase 0 has no behaviour.
+Profiles come from the built-in set, Open Fixture Library JSON or GDTF.
+A manual patch (address, universe, type, role) is stored in SQLite.
 """
+
+from nordlys_engine.fixtures.model import (
+    Capability,
+    FixtureClass,
+    FixtureLibrary,
+    FixtureProfile,
+    PatchedFixture,
+    Role,
+)
+
+__all__ = [
+    "Capability",
+    "FixtureClass",
+    "FixtureLibrary",
+    "FixtureProfile",
+    "PatchedFixture",
+    "Role",
+]

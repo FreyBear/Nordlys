@@ -1,6 +1,20 @@
 """DMX output.
 
-Future responsibility: universes and frames for sACN and Art-Net, plus
-``NullOutput`` and ``PreviewOutput``. USB-DMX comes later, behind an adapter.
-Phase 0 has no behaviour and never talks to real hardware.
+Frames leave through :class:`~nordlys_engine.dmx.safety.SafetyGate`. Network
+senders are opt-in. The default path is :class:`~nordlys_engine.dmx.output.NullOutput`
+or :class:`~nordlys_engine.dmx.output.PreviewOutput`.
 """
+
+from nordlys_engine.dmx.output import (
+    TARGET_FRAME_HZ,
+    FanoutOutput,
+    NullOutput,
+    PreviewOutput,
+)
+
+__all__ = [
+    "TARGET_FRAME_HZ",
+    "FanoutOutput",
+    "NullOutput",
+    "PreviewOutput",
+]

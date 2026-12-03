@@ -118,4 +118,20 @@ describe("monitor messages", () => {
     expect(wsUrlFromSearch("")).toBe("ws://127.0.0.1:8765");
     expect(wsUrlFromSearch("?ws=ws://127.0.0.1:9000")).toBe("ws://127.0.0.1:9000");
   });
+
+  it("keeps preview frames out of the timeline error", () => {
+    const state = reduceMonitor(
+      initialMonitorState(),
+      JSON.stringify({ schema: "preview/0.1", type: "dmx", scene: "drop_hit", data: [0] }),
+    );
+    expect(state.lastError).toBe("");
+    expect(state.previewScene).toBe("drop_hit");
+    const held = reduceMonitor(
+      state,
+      JSON.stringify({ schema: "control/0.1", type: "state", data: { black: true, punch: true, strobe_hz: 3 } }),
+    );
+    expect(held.controls.black).toBe(true);
+    expect(held.controls.punch).toBe(true);
+    expect(held.controls.strobeHz).toBe(3);
+  });
 });

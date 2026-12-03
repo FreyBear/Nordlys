@@ -1,4 +1,6 @@
-/** WebSocket monitor state for the Phase 2 timeline. */
+/** WebSocket monitor state for the timeline, plus DJ control state. */
+
+import { controlsFrom, initialControls, type ControlView } from "./controls";
 
 export const DEFAULT_WS_URL = "ws://127.0.0.1:8765";
 
@@ -25,6 +27,8 @@ export interface MonitorState {
   trackId: string;
   events: TimelineEvent[];
   lastError: string;
+  controls: ControlView;
+  previewScene: string;
 }
 
 export function initialMonitorState(url: string = DEFAULT_WS_URL): MonitorState {
@@ -40,6 +44,8 @@ export function initialMonitorState(url: string = DEFAULT_WS_URL): MonitorState 
     trackId: "",
     events: [],
     lastError: "",
+    controls: initialControls(),
+    previewScene: "",
   };
 }
 
@@ -98,6 +104,16 @@ export function reduceMonitor(state: MonitorState, raw: string): MonitorState {
   } catch {
     return { ...state, lastError: "Malformed engine message" };
   }
+  if (!isRecord(parsed)) {
+    return { ...state, lastError: "Engine message is not a timeline event" };
+  }
+  if (parsed.schema === "control/0.1" && parsed.type === "state" && isRecord(parsed.data)) {
+    return { ...state, controls: controlsFrom(parsed.data), lastError: "" };
+  }
+  if (parsed.schema === "preview/0.1") {
+    const scene = typeof parsed.scene === "string" ? parsed.scene : state.previewScene;
+    return { ...state, previewScene: scene, lastError: "" };
+  }
   if (!isTimelineEvent(parsed)) {
     return { ...state, lastError: "Engine message is not a timeline event" };
   }
@@ -151,6 +167,10 @@ function upsert(events: TimelineEvent[], event: TimelineEvent): TimelineEvent[] 
 function musicalKey(event: TimelineEvent): string {
   const bars = event.type === "drop_in" ? text(event.data.bars) : "";
   return `${event.type}|${event.t_ms}|${bars}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 function isTimelineEvent(value: unknown): value is TimelineEvent {

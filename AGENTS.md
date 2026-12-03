@@ -69,7 +69,8 @@ Python commands assume the virtualenv is active. Default CI installs `./engine[d
 - Analyse a file or folder: `nordlys-analyze <path>`. CPU by default. `--stems` opts into Demucs. `--device auto` may use CUDA or MPS.
 - Serve the Phase 2 engine (synthetic WAV analysed by the Phase 1 pipeline, no sound card): `python -m nordlys_engine --serve --demo --backend null`.
 - Repeat the latency probe: `cd engine && python -m nordlys_engine.audio.latency_probe`.
-- Run engine tests: `cd engine && pytest`. Tests marked `heavy` skip unless the analysis extra is installed.
+- Serve the Phase 3 engine against preview output (synthetic WAV, no sound card, no network DMX): `python -m nordlys_engine --serve --demo --backend null --output preview`. Add `--remote-pin 4242` for the browser remote on `http://127.0.0.1:8770`.
+- Run engine tests: `cd engine && pytest`. Tests marked `heavy` skip unless the analysis extra is installed. DMX tests use `NullOutput`, `PreviewOutput`, or UDP to `127.0.0.1` only.
 - Lint/format: `cd engine && ruff check .` and `cd engine && ruff format --check .`. Apply with `ruff format .`.
 - Typecheck: `cd engine && mypy` (basic mode, not `--strict`).
 - Run UI dev: `cd app && npm install && npm run tauri dev`. Needs the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) (Rust, and WebKitGTK on Linux).
@@ -80,4 +81,4 @@ Python commands assume the virtualenv is active. Default CI installs `./engine[d
 - Build installers: `TODO` (Phase 6).
 
 ## 9. Open items (do not decide silently)
-Whether the provisional Krumhansl-Kessler key method (ADR-018) should be replaced; strobe limit value; failsafe behaviour; hardware (fixtures, DMX interface, GPU); the Phase 1 detection-quality threshold; UI language; localhost API token. Audio backend and the WebSocket library are decided (ADR-022, ADR-023). See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.
+Whether the provisional Krumhansl-Kessler key method (ADR-018) should be replaced; failsafe behaviour; default pan/tilt speed and dimmer slew; whether blackout should also latch; hardware (fixtures, DMX interface, GPU); the Phase 1 detection-quality threshold; UI language; localhost API token; whether to ship the Open Fixture Library corpus. The strobe ceiling is 10 Hz with a 3 Hz sensitive setting (ADR-025). Audio backend, the WebSocket library, sACN/Art-Net libraries and the patch store are decided (ADR-022, ADR-023, ADR-026, ADR-027). See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.

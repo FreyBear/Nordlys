@@ -1,6 +1,6 @@
 # Nordlys Smart DMX-lysshow
 
-> Status: **fase 1 og 2** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og spiller ett dekk. Skallet viser transport og hendelser over WebSocket. DMX og 3D-planlegger er ikke med ennå.
+> Status: **fase 1–3** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og spiller ett dekk. Lysregissøren kjører scener mot forhåndsvisning, sACN eller Art-Net. Skallet viser transport, hendelser og DJ-kontrollene. 3D-planleggeren er ikke med ennå.
 
 ## Visjon
 
@@ -34,6 +34,7 @@ Spilleren er hjernen: den analyserer musikken og mater lyset. DJ-en har bare noe
 - [docs/ANALYSE.md](docs/ANALYSE.md): kjøre analysen på en musikmappe
 - [docs/TIDSLINJE.md](docs/TIDSLINJE.md): skjema `timeline/0.1`
 - [docs/LATENS.md](docs/LATENS.md): målte tider fra fase 2
+- [docs/LYS.md](docs/LYS.md): DMX, scener og DJ-knapper
 - [AGENTS.md](AGENTS.md): instrukser til AI-kodeagenter (engelsk)
 
 ## Utvikling
@@ -43,10 +44,10 @@ Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Agenti
 Monitoren og motoren startes hver for seg. I ett terminalvindu, med miljøet aktivt:
 
 ```bash
-python -m nordlys_engine --serve --demo --backend null
+python -m nordlys_engine --serve --demo --backend null --output preview
 ```
 
-`--demo` lager en syntetisk WAV, kjører fase 1-analysen på den og laster resultatet. `--backend null` spiller uten lydkort. Deretter, i `app/`:
+`--demo` lager en syntetisk WAV, kjører fase 1-analysen på den og laster resultatet. `--backend null` spiller uten lydkort. `--output preview` sender lysrammer til forhåndsvisningen, ikke til et nettverk. sACN og Art-Net skrus på med `--output sacn` eller `--output artnet`, og peker på `127.0.0.1` til du ber om noe annet. DJ-knappene og strobe-grensen står i [docs/LYS.md](docs/LYS.md). Deretter, i `app/`:
 
 ```bash
 npm run dev

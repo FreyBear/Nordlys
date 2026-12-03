@@ -55,9 +55,9 @@ Python-prosjektet ligger i `engine/` med src-layout. Importpakken heter `nordlys
 | `selector` | Neste-låt-valg (Safe/Steered/Exploratory/Manual) | egen kode |
 | `timeline` | Hendelsesbuss, planer, versjonering, OSC-ut | `python-osc` (ADR-022 for WebSocket) |
 | `director` | Scenebibliotek, antigjentakelse, planlegging mot drops | egen kode |
-| `fixtures` | Evner, klasser, roller, sikkerhetsgrenser, profiler | OFL-data, `pygdtf`, `pymvr` |
-| `dmx` | Universer, rammer, sACN/Art-Net, senere USB | `sacn`, egen Art-Net, `pyftdi` (senere) |
-| `control` | MIDI og web-remote til kommandoer | `mido`/`python-rtmidi` `[?]` |
+| `fixtures` | Evner, klasser, roller, sikkerhetsgrenser, profiler | OFL-JSON (egen leser), `pygdtf` |
+| `dmx` | Universer, rammer, sACN/Art-Net, senere USB | `sacn`, `stupidartnet`, senere `pyftdi` |
+| `control` | MIDI og web-remote til kommandoer | `mido`; `python-rtmidi` valgfritt |
 | `api` | WebSocket-server for UI/remote | `websockets` (ADR-022). FastAPI kan komme senere |
 | `platform` | **Alle** OS-spesifikke adaptere | `platformdirs` |
 
@@ -88,17 +88,23 @@ Pipeline per fil (idempotent, versjonert). Kommandoen er `nordlys-analyze`. Se [
 Se pkt. 4 og [TIDSLINJE.md](TIDSLINJE.md). In-process pub/sub, pluss OSC (`python-osc`) og WebSocket (`websockets`). Bussen kalles på den tråden som publiserer. Abonnenter skal ikke blokkere.
 
 ### 2.5 Lysregissør og lampemodell
-- `Fixture` har `capabilities: set[Capability]`, `role`, `position`, `groups`, `limits`.
-- Scener uttrykkes som `SceneSpec(palette, movement, intensity_pattern, reactions)` og **kompileres** til `CapabilityFrame` per rolle/gruppe; `fixtures` oversetter til kanaler per lampeprofil og håndhever `SafetyLimits` før DMX.
-- Kilder til profiler: Open Fixture Library (JSON), GDTF (via `pygdtf`). Rigg: MVR (via `pymvr`).
+- `Fixture` har evner, klasse, rolle og grenser. Posisjon i rommet kommer i fase 5.
+- Ti vanlige scener pluss build-up, drop-smell og blackout. En scene er palett, bevegelse og intensitetsmønster, og kompileres til ett uttrykk per lampe. `fixtures` oversetter til kanaler. Manglende farge blir intensitet, manglende strobe blir blink, manglende pan/tilt blir stående.
+- `SafetyGate` ligger etter kompileringen og før enhver `DmxOutput`. Strobe-taket er 10 Hz, med 3 Hz som følsom innstilling (ADR-025).
+- Profiler: Open Fixture Library (JSON, egen leser) og GDTF (`pygdtf`). Patchen er rader i `patch.sqlite` (ADR-027). Rigg som MVR kommer i fase 5 (`pymvr`).
 
 ### 2.6 DMX (`dmx`)
-- `DmxOutput`-grensesnitt: `send_frame(universe: int, data: bytes)`. Implementasjoner: `SacnOutput`, `ArtNetOutput`, `NullOutput`, `PreviewOutput` (til 3D), senere `FtdiOutput`.
-- Rammegenerator med fast takt (mål 40 Hz, `[skal måles]`).
+- `DmxOutput`: `send_frame(universe, data)`. `SacnOutput` (`sacn`), `ArtNetOutput` (`stupidartnet`), `NullOutput`, `PreviewOutput`. USB senere.
+- Standard utgang er null. Nettverk er opt-in og peker på `127.0.0.1` til operatøren ber om noe annet (ADR-026).
+- `--serve` renderer med mål 40 Hz. Tallet er ikke målt.
+- `PreviewOutput` speiles som `preview/0.1` på WebSocket etter sikkerhetsporten, så en senere 3D-visning kan lese de samme bytene som lampene.
 
 ### 2.7 Kontrollflater (`control`)
-- Alle DJ-knapper er **kommandoer** (`master`, `black`, `punch`, `blitz`, `energy`, `hold`, `next_scene`, `buildup`, `tap_tempo`, `color_preset`, `smoke`, `house_light`) uavhengig av inngang (UI, MIDI, web).
+- Alle DJ-knapper er kommandoer (`master`, `black`, `punch`, `blitz`, `energy`, `hold`, `next_scene`, `buildup`, `tap_tempo`, `color_preset`, `smoke`, `house_light`) uavhengig av inngang (UI, MIDI, web).
+- Punch, blitz, black og build-up er momentary og slippes når klienten kobles fra (ADR-028).
 - Prioritet: safety > black/hold > DJ > director.
+- MIDI-kart med `mido`. Fysisk port bare via `nordlys_engine.platform` og ekstra `midi`.
+- Web-remote: HTML og WebSocket på egen port, PIN, av som standard.
 
 ## 3. Frontend (shell)
 
@@ -202,6 +208,11 @@ Regler:
 | websockets | BSD-3-Clause | OK (ADR-022). Sjekket mot PyPI 17.4 |
 | python-osc | Unlicense | OK. Sjekket mot PyPI 1.10.3 |
 | miniaudio | MIT | Valgfritt `audio`-ekstra (ADR-023). Sjekket mot PyPI 1.73 |
+| sacn | MIT | sACN/E1.31 (ADR-026). Sjekket mot PyPI 1.11.0 |
+| stupidartnet | MIT | Art-Net (ADR-026). Sjekket mot PyPI 1.6.0 |
+| pygdtf | MIT | GDTF-leser (ADR-027). Sjekket mot GitHub LICENSE 2026-12-03, utgivelse 1.4.5 |
+| mido | MIT | MIDI-meldinger (ADR-028). Sjekket mot PyPI 1.3.3 |
+| python-rtmidi | MIT | Valgfritt `midi`-ekstra. Sjekket mot PyPI 1.5.8. Ikke i CI |
 | sounddevice | MIT | Vurdert, ikke tatt inn. Sjekket mot PyPI 0.5.6 |
 | jsonschema | MIT | Bare dev/test, for å sjekke tidslinjeskjemaet |
 | Rubber Band | **GPL** (kommersiell lisens kan kjøpes) | Forenlig med programmets GPL-3.0-or-later (ADR-012) |
@@ -211,14 +222,15 @@ Regler:
 | Show Designer Pro | Prosperity (ikke-kommersiell) | Ikke gjenbrukt |
 | Mixxx | GPL-2.0+ | **Droppet** som komponent (se under) |
 | BlenderDMX | GPL-3.0 | **Droppet** som komponent |
-| Open Fixture Library | MIT-data, se repoet `[?]` | Sjekk betingelser ved pakking |
+| Open Fixture Library | MIT | LICENSE-filen i repoet sjekket 2026-12-03. Korpuset er ikke pakket med (ADR-027) |
 
-Lisenser for Beat This!, Demucs, diffq, librosa, NumPy, mutagen og matplotlib er sjekket mot prosjektets egen lisensfil eller PyPI-metadata 3. desember 2026. De eldre radene er hentet fra rapportene og skal fortsatt verifiseres mot kilden før første release.
+Lisenser for Beat This!, Demucs, diffq, librosa, NumPy, mutagen, matplotlib, sacn, stupidartnet, pygdtf, mido og python-rtmidi er sjekket mot prosjektets egen lisensfil, GitHub-LICENSE eller PyPI-metadata 3. desember 2026. De eldre radene uten den datoen er hentet fra rapportene og skal fortsatt verifiseres mot kilden før første release.
 
 **Hvorfor Mixxx og BlenderDMX er droppet:** Begge er egne, store programmer med eget vindu. Målet er ett program, én installasjon, begrenset UI og full kontroll over overgangene. Mixxx kan heller ikke gi seksjons-/dropkontroll eller fraseriktige overganger, og mangler OSC/Link i stabil versjon. BlenderDMX er et Blender-tillegg; 3D-visningen lages i stedet med Three.js. Se ADR-003.
 
 ## 10. Åpne arkitekturspørsmål
 
-- Sikring av localhost-API og web-remote (engangstoken).
+- Sikring av localhost-API (engangstoken). Web-remoten har PIN (ADR-028).
 - Om Krumhansl–Kessler (ADR-018) skal byttes ut. Essentia er fortsatt ute.
-- FastAPI er ikke med nå (ADR-022) og kan vurderes for HTTP-remoten senere.
+- Failsafe når motoren stopper.
+- Om instant black også skal kunne låses.

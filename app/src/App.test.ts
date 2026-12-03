@@ -101,4 +101,28 @@ describe("App", () => {
     await tick();
     expect(screen.getByText(/Transport: playing/)).toBeTruthy();
   });
+
+  it("sends punch only while the button is held", async () => {
+    render(App);
+    await tick();
+    const socket = FakeSocket.instances[0];
+    socket.open();
+    await tick();
+    const punch = screen.getByRole("button", { name: "Punch" });
+    await fireEvent.pointerDown(punch);
+    await fireEvent.pointerUp(punch);
+    const sent = socket.sent.map((payload) => JSON.parse(payload) as { name?: string; active?: boolean });
+    const punches = sent.filter((message) => message.name === "punch");
+    expect(punches[0]?.active).toBe(true);
+    expect(punches.at(-1)?.active).toBe(false);
+    expect(screen.getByRole("button", { name: "Blackout" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Blitz" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hold" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next scene" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Build-up" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tap tempo" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Smoke" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "House light" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "birthday" })).toBeTruthy();
+  });
 });
