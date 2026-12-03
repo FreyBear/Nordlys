@@ -73,6 +73,14 @@ Keeperen hjelper ikke hvis den også dør, eller hvis lampen aldri fikk en strø
 
 Forhåndsvisningen i skallet følger motoren og forsvinner med den. Nettverkslyset gjør ikke det.
 
+## 3D-planlegger
+
+I skallet er fanen **Rigg**. Der står rommet, lampebiblioteket og advarslene. Tallene setter posisjon, rotasjon, heng, univers og adresse. Med WebGL kan en lampe også dras i gulvplanet. Rollen foreslås ut fra evner og plassering og kan overstyres.
+
+Forhåndsvisningen tegner stråle, farge og pan/tilt fra `preview/0.1`, etter sikkerhetsporten. Start motoren med `--output preview` som over. `--demo` legger en liten klasseromsrigg i rommet. `--rig fil.mvr` åpner en lagret rigg. MVR lagres fra fanen.
+
+Noen små Nordlys-profiler i OFL-JSON og GDTF følger med. Hele Open Fixture Library gjør ikke det. En OFL-JSON eller en GDTF kan legges til fra fanen.
+
 ## Hva som ikke er med
 
-3D-rom, MVR og simulator med stråler er fase 5. Pan/tilt-hastighet kan settes per lampe, men har ingen standardverdi ennå.
+Pan/tilt-hastighet kan settes per lampe, men har ingen standardverdi ennå. At Blender eller et annet helt program åpner MVR-fila, er ikke kjørt. `pymvr` leser den.

@@ -163,7 +163,7 @@ Valgt liste (12 funksjoner; beslutning 2. des. 2026):
 | GPU valgfri | NVIDIA CUDA (Windows/Linux) og Apple MPS (M1+). Uten GPU går analysen tregere, men virker. |
 | Størrelse | Installasjon kan bli stor pga. PyTorch (anslag 1–3 GB, `[?]` ikke målt). |
 | Robusthet | Motorkrasj skal ikke gi uforutsigbart lys (se M8.4). |
-| Språk i UI | `[?]` Norsk/engelsk; ikke avklart. |
+| Språk i UI | Engelsk som standard, norsk bokmål i innstillingene (ADR-033). |
 | Personvern | Ingen telemetri uten samtykke. |
 
 ## 10. Ytelsesmål (alle **mål, skal måles**)
@@ -191,8 +191,8 @@ Tallene i tabellen er mål, ikke en garanti. Fase 2 har målt programvarestien o
 5. Hvilke sjangre spilles mest (påvirker scener og analyse)?
 6. Hvor stort er arkivet og i hvilket format?
 7. GPU: har Ingves utviklingsmaskin NVIDIA? (spørsmålet ble stilt, ikke besvart.)
-8. UI-språk.
-9. OFL-repoets LICENSE er MIT (sjekket 2026-12-03, ADR-027). Korpuset er ikke pakket med programmet ennå. GDTF-profiler som følger med, er fortsatt `[?]`.
+8. UI-språk er besluttet: engelsk som standard, norsk bokmål via innstillingene (ADR-033).
+9. OFL-repoets LICENSE er MIT (sjekket 2026-12-03, ADR-027). Korpuset er ikke pakket med. Noen små egenproduserte OFL-JSON- og GDTF-profiler følger med (ADR-032). Om hele korpuset skal pakkes med, er fortsatt åpent.
 10. Web-remoten bruker PIN og er av til PIN er satt (ADR-028). Engangstoken for localhost-API-et er fortsatt `[?]`.
 11. Failsafe er besluttet (ADR-029): hold 2,5 s, fade 4 s, 18 % varmhvit, egen keeper-prosess. Hvilken DMX-loss-scene den enkelte lampen har, er fortsatt avhengig av lampen.
 12. Spesifikke åpne punkter i kartleggingen merket `?` (f.eks. MVR-støtte i QLC+, enkelte funksjoner i lukkede programmer) er ikke bekreftet.

@@ -134,4 +134,12 @@ describe("monitor messages", () => {
     expect(held.controls.punch).toBe(true);
     expect(held.controls.strobeHz).toBe(3);
   });
+
+  it("leaves a rig snapshot out of the timeline error", () => {
+    const state = reduceMonitor(
+      initialMonitorState(),
+      JSON.stringify({ schema: "rig/0.1", type: "snapshot", t_ms: 0, data: { name: "Demo" } }),
+    );
+    expect(state.lastError).toBe("");
+  });
 });

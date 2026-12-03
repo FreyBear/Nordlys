@@ -1,0 +1,13 @@
+{
+  "name": "Nordlys Par",
+  "categories": ["Color Changer", "Par"],
+  "availableChannels": {
+    "Dimmer": {"capability": {"type": "Intensity"}},
+    "Red": {"capability": {"type": "ColorIntensity", "color": "Red"}},
+    "Green": {"capability": {"type": "ColorIntensity", "color": "Green"}},
+    "Blue": {"capability": {"type": "ColorIntensity", "color": "Blue"}}
+  },
+  "modes": [
+    {"name": "4ch", "channels": ["Dimmer", "Red", "Green", "Blue"]}
+  ]
+}

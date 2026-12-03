@@ -126,6 +126,9 @@ export function reduceMonitor(state: MonitorState, raw: string): MonitorState {
     const scene = typeof parsed.scene === "string" ? parsed.scene : state.previewScene;
     return { ...state, previewScene: scene, lastError: "" };
   }
+  if (parsed.schema === "rig/0.1") {
+    return state;
+  }
   if (!isTimelineEvent(parsed)) {
     return { ...state, lastError: "Engine message is not a timeline event" };
   }

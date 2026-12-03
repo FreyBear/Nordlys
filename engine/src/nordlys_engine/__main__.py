@@ -27,8 +27,9 @@ from nordlys_engine.dmx.keeper import KeeperClient, ensure_keeper
 from nordlys_engine.dmx.output import NullOutput, PreviewOutput
 from nordlys_engine.dmx.sacn_output import SacnOutput
 from nordlys_engine.dmx.safety import ShowSafety
-from nordlys_engine.fixtures.builtin import demo_patch, library_with_builtins
+from nordlys_engine.fixtures.mvr_io import import_mvr
 from nordlys_engine.fixtures.patch import PatchStore
+from nordlys_engine.fixtures.session import open_planner
 from nordlys_engine.library.store import LibraryStore
 from nordlys_engine.timeline.events import DEFAULT_HORIZON_BARS
 from nordlys_engine.timeline.from_analysis import analysis_from_document
@@ -58,6 +59,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--sacn-multicast", action="store_true")
     parser.add_argument("--artnet-host", default="127.0.0.1")
     parser.add_argument("--patch", type=Path)
+    parser.add_argument("--rig", type=Path, help="load a rig from an MVR file")
     parser.add_argument("--strobe-hz", type=float, default=10.0)
     parser.add_argument("--remote-pin", default="")
     parser.add_argument("--remote-host", default="127.0.0.1")
@@ -77,6 +79,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("the engine API listens on 127.0.0.1 only")
     if args.horizon_bars < 1:
         parser.error("--horizon-bars must be positive")
+    if args.rig is not None and args.patch is not None:
+        parser.error("--rig and --patch cannot be used together")
     try:
         asyncio.run(_serve(args))
     except KeyboardInterrupt:
@@ -94,19 +98,22 @@ async def _serve(args: argparse.Namespace) -> None:
     output = _open_output(args)
     show: Show | None = None
     try:
-        library_fixtures = library_with_builtins()
-        if args.patch is not None:
+        planner = open_planner(args.demo and args.patch is None and args.rig is None)
+        if args.rig is not None:
+            planner.rig = import_mvr(args.rig, planner.library)
+            patched = planner.patched()
+        elif args.patch is not None:
             patch_store = PatchStore(args.patch)
-            patched = patch_store.load_into(library_fixtures)
+            patched = patch_store.load_into(planner.library)
         elif args.demo:
-            patched = demo_patch()
+            patched = planner.patched()
         else:
             patched = ()
         show = Show(
-            library_fixtures, patched, output, safety=ShowSafety(max_strobe_hz=args.strobe_hz)
+            planner.library, patched, output, safety=ShowSafety(max_strobe_hz=args.strobe_hz)
         )
         if isinstance(output, KeeperClient) and patched:
-            output.send_config(plan_to_json(plans_from_patch(patched, library_fixtures)))
+            output.send_config(plan_to_json(plans_from_patch(patched, planner.library)))
         show.attach(player.bus)
         if args.demo:
             wav_path = library.parent / "demo.wav"
@@ -126,7 +133,9 @@ async def _serve(args: argparse.Namespace) -> None:
         elif args.track_id is not None:
             player.load_track(args.track_id)
         osc = None if args.no_osc else OscOutput(args.osc_host, args.osc_port)
-        server = await start_server(player, host=args.host, port=args.port, osc=osc, show=show)
+        server = await start_server(
+            player, host=args.host, port=args.port, osc=osc, show=show, rig=planner
+        )
         remote = None
         if args.remote_pin:
             remote = await start_remote(

@@ -128,6 +128,16 @@ class Show:
             sent[universe] = self.gate.send_frame(universe, data)
         return sent
 
+    def replace_patch(self, fixtures: tuple[PatchedFixture, ...] | list[PatchedFixture]) -> None:
+        """Use a new patch on the next frame. The output stays open."""
+        with self._lock:
+            self.fixtures = tuple(fixtures)
+            self.gate.replace_channels(bindings(self.fixtures, self.library))
+            self._has_smoke = any(
+                self.library.get(fixture.profile_key).channel(ChannelKind.SMOKE) is not None
+                for fixture in self.fixtures
+            )
+
     def close(self) -> None:
         if self._unsubscribe is not None:
             self._unsubscribe()

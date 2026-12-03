@@ -87,7 +87,20 @@ jobs:
 
       - name: Install frontend dependencies
         working-directory: app
-        run: npm ci
+        shell: bash
+        run: |
+          # registry.npmjs.org sometimes sits idle until npm reports EIDLETIMEOUT.
+          # A partial install on Windows then cannot delete node_modules (EPERM).
+          # Retry the clean install instead of failing the job on that flake.
+          for attempt in 1 2 3; do
+            if npm ci; then
+              exit 0
+            fi
+            echo "npm ci failed (attempt ${attempt}); retrying"
+            rm -rf node_modules || true
+            sleep 20
+          done
+          exit 1
 
       - name: Check and test the shell
         working-directory: app

@@ -1,0 +1,23 @@
+{
+  "name": "Nordlys Strobe",
+  "categories": ["Strobe"],
+  "availableChannels": {
+    "Dimmer": {"capability": {"type": "Intensity"}},
+    "Shutter": {
+      "capabilities": [
+        {"dmxRange": [0, 9], "type": "ShutterStrobe", "shutterEffect": "Closed"},
+        {
+          "dmxRange": [10, 249],
+          "type": "ShutterStrobe",
+          "shutterEffect": "Strobe",
+          "speedStart": "1Hz",
+          "speedEnd": "20Hz"
+        },
+        {"dmxRange": [250, 255], "type": "ShutterStrobe", "shutterEffect": "Open"}
+      ]
+    }
+  },
+  "modes": [
+    {"name": "2ch", "channels": ["Dimmer", "Shutter"]}
+  ]
+}

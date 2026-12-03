@@ -89,16 +89,16 @@ Pipeline per fil (idempotent, versjonert). Kommandoen er `nordlys-analyze`. Se [
 Se pkt. 4 og [TIDSLINJE.md](TIDSLINJE.md). In-process pub/sub, pluss OSC (`python-osc`) og WebSocket (`websockets`). Bussen kalles på den tråden som publiserer. Abonnenter skal ikke blokkere.
 
 ### 2.5 Lysregissør og lampemodell
-- `Fixture` har evner, klasse, rolle og grenser. Posisjon i rommet kommer i fase 5.
+- `Fixture` har evner, klasse, rolle og grenser. Posisjon, rotasjon og om lampen henger, ligger på riggen (ADR-032).
 - Ti vanlige scener pluss build-up, drop-smell og blackout. En scene er palett, bevegelse og intensitetsmønster, og kompileres til ett uttrykk per lampe. `fixtures` oversetter til kanaler. Manglende farge blir intensitet, manglende strobe blir blink, manglende pan/tilt blir stående.
 - `SafetyGate` ligger etter kompileringen og før enhver `DmxOutput`. Strobe-taket er 10 Hz, med 3 Hz som følsom innstilling (ADR-025).
-- Profiler: Open Fixture Library (JSON, egen leser) og GDTF (`pygdtf`). Patchen er rader i `patch.sqlite` (ADR-027). Rigg som MVR kommer i fase 5 (`pymvr`).
+- Profiler: Open Fixture Library (JSON, egen leser) og GDTF (`pygdtf`). Patchen er rader i `patch.sqlite` (ADR-027). Rigg med plassering lagres som MVR via `pymvr` (ADR-032). OFL-korpuset følger ikke med. Noen små egenproduserte profiler gjør det.
 
 ### 2.6 DMX (`dmx`)
 - `DmxOutput`: `send_frame(universe, data)`. `SacnOutput` (`sacn`), `ArtNetOutput` (`stupidartnet`), `NullOutput`, `PreviewOutput`. USB senere.
 - Standard utgang er null. Nettverk er opt-in og peker på `127.0.0.1` til operatøren ber om noe annet (ADR-026).
 - `--serve` renderer med mål 40 Hz. Tallet er ikke målt.
-- `PreviewOutput` speiles som `preview/0.1` på WebSocket etter sikkerhetsporten, så en senere 3D-visning kan lese de samme bytene som lampene.
+- `PreviewOutput` speiles som `preview/0.1` på WebSocket etter sikkerhetsporten. 3D-visningen leser de bytene. Riggdokumentet er `rig/0.1` på samme socket.
 
 ### 2.7 Kontrollflater (`control`)
 - Alle DJ-knapper er kommandoer (`master`, `black`, `punch`, `blitz`, `energy`, `hold`, `next_scene`, `buildup`, `tap_tempo`, `color_preset`, `smoke`, `house_light`) uavhengig av inngang (UI, MIDI, web).
@@ -110,7 +110,7 @@ Se pkt. 4 og [TIDSLINJE.md](TIDSLINJE.md). In-process pub/sub, pluss OSC (`pytho
 ## 3. Frontend (shell)
 
 - Tauri (Rust) + web-UI i Svelte 5 og TypeScript (strict), med Vite. Se ADR-015.
-- 3D-planlegger og live simulator med **Three.js**. Simulatoren tegner stråler, farger, bevegelse og strobe fra samme DMX-utgang som sendes til lampene, slik at et show kan prøves med musikk uten maskinvare (SPEC M1.12).
+- 3D-planlegger og live simulator med **Three.js** 0.187 (ADR-032). Simulatoren tegner stråler, farger, bevegelse og strobe fra samme DMX-utgang som sendes til lampene, slik at et show kan prøves med musikk uten maskinvare (SPEC M1.12). Tekstene er engelsk som standard og norsk bokmål via `svelte-i18n` (ADR-033).
 - To UI-moduser: **Operator** (få kontroller) og **Technician** (bak passord).
 - Web-remote: lettvekts side servert av engine for nettbrett/mobil.
 
@@ -167,7 +167,7 @@ Regler:
 ## 5. Datalagring
 
 - **SQLite** for bibliotek og analyse (tabeller: `tracks`, `analyses`, `beats`, `energy`, `sections`, `phrases`, `schema_meta`, `transitions_log`). Slag og energikurver ligger som JSON-tekst, ikke komprimert BLOB (ADR-017). Tidslinjen leser samme dokument (ADR-024). `transitions_log` skrives når «gå videre nå» planlegger en overgang (skjemaversjon 2). Filen er `library.sqlite` i `user_data_dir`.
-- **MVR-filer** for rigger (lagres som filer, ikke i DB).
+- **MVR-filer** for rigger (lagres som filer, ikke i DB). `pymvr` skriver og leser dem (ADR-032).
 - Innstillinger (TOML/JSON) og app-data i mapper fra `platformdirs` (`user_data_dir`, `user_config_dir`, `user_cache_dir`).
 - Lydfiler ligger der brukeren har dem; de kopieres aldri inn i appens data.
 - Migrasjoner: enkel versjonstabell; skjemaendringer krever migrasjonsskript.
@@ -212,6 +212,9 @@ Regler:
 | sacn | MIT | sACN/E1.31 (ADR-026). Sjekket mot PyPI 1.11.0 |
 | stupidartnet | MIT | Art-Net (ADR-026). Sjekket mot PyPI 1.6.0 |
 | pygdtf | MIT | GDTF-leser (ADR-027). Sjekket mot GitHub LICENSE 2026-12-03, utgivelse 1.4.5 |
+| pymvr | MIT | MVR-leser og -skriver (ADR-032). Sjekket mot LICENSE i pymvr 1.0.7, 2026-12-03 |
+| Three.js | MIT | 3D-visning i skallet (ADR-032). Sjekket mot `license`-feltet i three 0.187.0 |
+| svelte-i18n | MIT | UI-tekst, engelsk og norsk (ADR-033). Sjekket mot `license`-feltet i 4.0.1 |
 | mido | MIT | MIDI-meldinger (ADR-028). Sjekket mot PyPI 1.3.3 |
 | python-rtmidi | MIT | Valgfritt `midi`-ekstra. Sjekket mot PyPI 1.5.8. Ikke i CI |
 | sounddevice | MIT | Vurdert, ikke tatt inn. Sjekket mot PyPI 0.5.6 |
@@ -227,7 +230,7 @@ Regler:
 | BlenderDMX | GPL-3.0 | **Droppet** som komponent |
 | Open Fixture Library | MIT | LICENSE-filen i repoet sjekket 2026-12-03. Korpuset er ikke pakket med (ADR-027) |
 
-Lisenser for Beat This!, Demucs, diffq, librosa, NumPy, mutagen, matplotlib, sacn, stupidartnet, pygdtf, mido, python-rtmidi og pedalboard er sjekket mot prosjektets egen lisensfil, GitHub-LICENSE eller PyPI-metadata 3. desember 2026. De eldre radene uten den datoen er hentet fra rapportene og skal fortsatt verifiseres mot kilden før første release.
+Lisenser for Beat This!, Demucs, diffq, librosa, NumPy, mutagen, matplotlib, sacn, stupidartnet, pygdtf, pymvr, mido, python-rtmidi, pedalboard, Three.js og svelte-i18n er sjekket mot prosjektets egen lisensfil, GitHub-LICENSE, pakkens `license`-felt eller PyPI-metadata 3. desember 2026. De eldre radene uten den datoen er hentet fra rapportene og skal fortsatt verifiseres mot kilden før første release.
 
 **Hvorfor Mixxx og BlenderDMX er droppet:** Begge er egne, store programmer med eget vindu. Målet er ett program, én installasjon, begrenset UI og full kontroll over overgangene. Mixxx kan heller ikke gi seksjons-/dropkontroll eller fraseriktige overganger, og mangler OSC/Link i stabil versjon. BlenderDMX er et Blender-tillegg; 3D-visningen lages i stedet med Three.js. Se ADR-003.
 
@@ -237,3 +240,4 @@ Lisenser for Beat This!, Demucs, diffq, librosa, NumPy, mutagen, matplotlib, sac
 - Om Krumhansl–Kessler (ADR-018) skal byttes ut. Essentia er fortsatt ute.
 - Om 8 % stretch og takt-lengdene i ADR-031 skal endres etter Ingves lyttetest.
 - Om instant black også skal kunne låses.
+- Om en MVR fra Nordlys åpnes rent i et annet helt program. `pymvr` leser fila (ADR-032).

@@ -37,7 +37,11 @@ class FixtureClass(StrEnum):
 
 
 class Role(StrEnum):
-    """Where the fixture sits in the show. The 3D planner can overwrite this later."""
+    """Where the fixture sits in the show.
+
+    The planner assigns these from placement and capabilities. ``strobe`` and
+    ``blinder`` extend the SPEC list; the user can overwrite any of them.
+    """
 
     FRONT = "front"
     BACK = "back"
@@ -46,6 +50,8 @@ class Role(StrEnum):
     WASH = "wash"
     AUDIENCE = "audience"
     FLOOR = "floor"
+    STROBE = "strobe"
+    BLINDER = "blinder"
 
 
 class ChannelKind(StrEnum):

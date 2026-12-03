@@ -178,6 +178,14 @@ class SafetyGate:
         self._level: dict[tuple[int, int], int] = {}
         self._rise_ms: dict[tuple[int, int], float] = {}
 
+    def replace_channels(self, channels: tuple[BoundChannel, ...] | list[BoundChannel]) -> None:
+        """Point the gate at a new patch without closing the output."""
+        self._channels = tuple(channels)
+        self._by_universe = {}
+        for channel in self._channels:
+            self._by_universe.setdefault(channel.universe, ())
+            self._by_universe[channel.universe] = (*self._by_universe[channel.universe], channel)
+
     def set_time_ms(self, time_ms: int) -> None:
         """Clock for slew and for the strobe edge limiter. Call once per frame."""
         self._time_ms = time_ms
