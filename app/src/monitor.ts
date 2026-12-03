@@ -67,6 +67,14 @@ export function seekCommand(positionMs: number): string {
   return JSON.stringify({ command: "seek", position_ms: Math.round(positionMs) });
 }
 
+export function goNextCommand(): string {
+  return JSON.stringify({ command: "go_next" });
+}
+
+export function levelCommand(level: string, direction = "up"): string {
+  return JSON.stringify({ command: "level", level, direction });
+}
+
 export function formatPosition(ms: number): string {
   const safe = Number.isFinite(ms) && ms > 0 ? Math.floor(ms) : 0;
   const minutes = Math.floor(safe / 60_000);
@@ -90,6 +98,10 @@ export function eventSummary(event: TimelineEvent): string {
       return text(data.name);
     case "energy":
       return `now ${text(data.now)}`;
+    case "transition_in":
+      return `${text(data.kind)} in ${text(data.seconds)}s`;
+    case "track_change":
+      return `to ${text(data.to_track)}`;
     case "state":
       return text(data.transport);
     default:

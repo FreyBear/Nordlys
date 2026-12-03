@@ -50,7 +50,7 @@ Python-prosjektet ligger i `engine/` med src-layout. Importpakken heter `nordlys
 |---|---|---|
 | `library` | Indeksere arkiv, lese tagger, lagre analyse i SQLite | `mutagen`, `sqlite3` |
 | `analysis` | Beats/downbeats, energi, toneart, stems, struktur (egen logikk) | Beat This!, librosa, Demucs, PyTorch, NumPy |
-| `audio` | Dekk, miksing, EQ, time-stretch, utgang | miniaudio (ADR-023), Rubber Band senere |
+| `audio` | Dekk, miksing, EQ, time-stretch, utgang | miniaudio (ADR-023), pedalboard/Rubber Band (ADR-030) |
 | `transitions` | Planlegge overgangstype og tidspunkt | egen kode |
 | `selector` | Neste-låt-valg (Safe/Steered/Exploratory/Manual) | egen kode |
 | `timeline` | Hendelsesbuss, planer, versjonering, OSC-ut | `python-osc` (ADR-022 for WebSocket) |
@@ -74,15 +74,16 @@ Pipeline per fil (idempotent, versjonert). Kommandoen er `nordlys-analyze`. Se [
 7. Lagre i SQLite med analyseversjon `phase1-1` og skjema `analysis/0.1`. Samme hash og samme versjon hoppes over, så en mappejobb kan tas opp igjen. `--force` analyserer på nytt.
 
 ### 2.2 Lydmotor (`audio`)
-- To+ dekk, felles masterklokke i samples; all hendelsestid avledes fra denne.
-- Time-stretch med **Rubber Band**; EQ per dekk (for bass-swap); effektkjede for echo-out.
+- To eller flere dekk. Masterklokken er det utgående dekkets rammeteller til miksen er ferdig, og deretter det inngående dekkets posisjon. Planversjonen øker ved byttet.
+- Time-stretch med Rubber Band via `pedalboard` når ekstra `mix` er installert (ADR-030). Uten ekstra: overlap-add. Maks avvik er 8 % (ADR-031). Halv- og dobbelttempo strekkes ikke.
+- EQ er tre bånd (lavpass 150 Hz, høypass 4 kHz, midt er resten) med biquad fra Audio EQ Cookbook. Bass-swap bruker båndene. Echo-out er et punkt-åttendedels delay.
 - Lydbackend er **miniaudio** (ADR-023), valgfritt ekstra `audio`. CI og maskiner uten enhet bruker `NullBackend`.
 - Lyd-I/O er isolert bak `AudioBackend`. OS-enheten åpnes fra `nordlys_engine.platform.miniaudio_output`.
 
 ### 2.3 Overgangsplanlegger og valg av neste låt
-- `TransitionPlanner.plan(current, next, now, mode)` returnerer en `TransitionPlan` (type, startpunkt i takter/sekunder, varighet, tempojustering, EQ-automatisering). Kandidatpunkter er fraseskifter/seksjonsgrenser.
-- `TrackSelector` bruker BPM-avstand, Camelot-nærhet, energiforskjell og (valgfritt) sjanger; nivå styrer vekter og tilfeldighet.
-- "Gå videre nå" kaller planleggeren på nytt og publiserer **ny planversjon**.
+- `plan_transition(current, next, now)` returnerer en `TransitionPlan`: type, start på en frasegrense, varighet, inngang på neste låt og tempo-forhold. Typen følger seksjonen på den grensen (ADR-031).
+- `choose` bruker BPM-avstand (halv- og dobbelttempo foldet inn), Camelot-avstand, energiforskjell og seksjon. Nivået styrer portene og vektene. Manual returnerer valgt `track_id`.
+- "Gå videre nå" planlegger neste frase, øker `plan_version` og publiserer `transition_in`. Valget logges i `transitions_log`.
 
 ### 2.4 Hendelsesbuss og tidslinje (`timeline`)
 Se pkt. 4 og [TIDSLINJE.md](TIDSLINJE.md). In-process pub/sub, pluss OSC (`python-osc`) og WebSocket (`websockets`). Bussen kalles på den tråden som publiserer. Abonnenter skal ikke blokkere.
@@ -155,7 +156,7 @@ Alle meldinger er JSON. `t_ms` er masterklokken i hele millisekunder. `horizon_m
 }
 ```
 
-`transition_in` fra det gamle utkastet er ikke med i `timeline/0.1`. Den kommer med overgangene.
+`transition_in` og `track_change` er med i `timeline/0.1` fra fase 4. `transition_in` annonseres når planen lages: `t_ms` er klokken da, `data.at_ms` er frasegrensen, `data.seconds` er hvor lenge det er dit, `data.kind` er typen. `track_change` sendes når det inngående dekket overtar klokken. Begge øker `plan_version` og setter `revises`.
 
 Regler:
 - `t_ms` er spillerens masterklokke i millisekunder. For `drop_in` planlegger konsumenten mot `at_ms`.
@@ -165,7 +166,7 @@ Regler:
 
 ## 5. Datalagring
 
-- **SQLite** for bibliotek og analyse (tabeller: `tracks`, `analyses`, `beats`, `energy`, `sections`, `phrases`, `schema_meta`). Slag og energikurver ligger som JSON-tekst, ikke komprimert BLOB (ADR-017). Tidslinjen leser samme dokument (ADR-024). `transitions_log` kommer med overgangene. Filen er `library.sqlite` i `user_data_dir`.
+- **SQLite** for bibliotek og analyse (tabeller: `tracks`, `analyses`, `beats`, `energy`, `sections`, `phrases`, `schema_meta`, `transitions_log`). Slag og energikurver ligger som JSON-tekst, ikke komprimert BLOB (ADR-017). Tidslinjen leser samme dokument (ADR-024). `transitions_log` skrives når «gå videre nå» planlegger en overgang (skjemaversjon 2). Filen er `library.sqlite` i `user_data_dir`.
 - **MVR-filer** for rigger (lagres som filer, ikke i DB).
 - Innstillinger (TOML/JSON) og app-data i mapper fra `platformdirs` (`user_data_dir`, `user_config_dir`, `user_cache_dir`).
 - Lydfiler ligger der brukeren har dem; de kopieres aldri inn i appens data.
@@ -192,7 +193,7 @@ Regler:
 
 - Safety-laget (grenser, strobe) ligger **mellom regissør og DMX-ramme**; kan ikke omgås av scener eller knapper.
 - Engine-API lytter kun på localhost; web-remote krever PIN `[?]`.
-- Failsafe ved engine-død `[?]` (avklares; se SPEC M8.4).
+- Failsafe når motoren dør: keeper-prosessen holder siste look og toner til arbeidslys (ADR-029). Skallet sender ikke DMX. Lampens DMX-loss-innstilling er siste ledd hvis også keeperen dør.
 
 ## 9. Lisensnotater
 
@@ -215,7 +216,9 @@ Regler:
 | python-rtmidi | MIT | Valgfritt `midi`-ekstra. Sjekket mot PyPI 1.5.8. Ikke i CI |
 | sounddevice | MIT | Vurdert, ikke tatt inn. Sjekket mot PyPI 0.5.6 |
 | jsonschema | MIT | Bare dev/test, for å sjekke tidslinjeskjemaet |
-| Rubber Band | **GPL** (kommersiell lisens kan kjøpes) | Forenlig med programmets GPL-3.0-or-later (ADR-012) |
+| Rubber Band | **GPL-2.0-or-later** (kommersiell lisens kan kjøpes) | Forenlig med programmets GPL-3.0-or-later (ADR-012). Brukes via pedalboard (ADR-030) |
+| pedalboard | GPL-3.0 | Valgfritt `mix`-ekstra (ADR-030). Sjekket mot PyPI 0.9.26, 2026-12-03. Hjul for Linux, macOS og Windows. Inneholder Rubber Band og FFTW (GPL-2.0-or-later) |
+| FFTW | GPL-2.0-or-later | Med i pedalboard-hjulet, ikke en egen avhengighet |
 | Essentia | AGPL / kommersiell, noen modeller ikke-kommersielle | **Unngås** (modellene har ikke-kommersielle vilkår) |
 | madmom | Modeller under ikke-kommersiell lisens | **Unngås** |
 | AmadeusDMX | MIT (valgfrie instrumentmodeller ikke-kommersielle) | Idébank; ikke avhengighet |
@@ -224,7 +227,7 @@ Regler:
 | BlenderDMX | GPL-3.0 | **Droppet** som komponent |
 | Open Fixture Library | MIT | LICENSE-filen i repoet sjekket 2026-12-03. Korpuset er ikke pakket med (ADR-027) |
 
-Lisenser for Beat This!, Demucs, diffq, librosa, NumPy, mutagen, matplotlib, sacn, stupidartnet, pygdtf, mido og python-rtmidi er sjekket mot prosjektets egen lisensfil, GitHub-LICENSE eller PyPI-metadata 3. desember 2026. De eldre radene uten den datoen er hentet fra rapportene og skal fortsatt verifiseres mot kilden før første release.
+Lisenser for Beat This!, Demucs, diffq, librosa, NumPy, mutagen, matplotlib, sacn, stupidartnet, pygdtf, mido, python-rtmidi og pedalboard er sjekket mot prosjektets egen lisensfil, GitHub-LICENSE eller PyPI-metadata 3. desember 2026. De eldre radene uten den datoen er hentet fra rapportene og skal fortsatt verifiseres mot kilden før første release.
 
 **Hvorfor Mixxx og BlenderDMX er droppet:** Begge er egne, store programmer med eget vindu. Målet er ett program, én installasjon, begrenset UI og full kontroll over overgangene. Mixxx kan heller ikke gi seksjons-/dropkontroll eller fraseriktige overganger, og mangler OSC/Link i stabil versjon. BlenderDMX er et Blender-tillegg; 3D-visningen lages i stedet med Three.js. Se ADR-003.
 
@@ -232,5 +235,5 @@ Lisenser for Beat This!, Demucs, diffq, librosa, NumPy, mutagen, matplotlib, sac
 
 - Sikring av localhost-API (engangstoken). Web-remoten har PIN (ADR-028).
 - Om Krumhansl–Kessler (ADR-018) skal byttes ut. Essentia er fortsatt ute.
-- Failsafe når motoren stopper.
+- Om 8 % stretch og takt-lengdene i ADR-031 skal endres etter Ingves lyttetest.
 - Om instant black også skal kunne låses.

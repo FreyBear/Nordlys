@@ -77,6 +77,17 @@ def _fields(event_type: str, t_ms: int, data: dict[str, Any]) -> list[OscArg]:
         return [str(data["version"]), str(data["transport"]), _int(data["position_ms"])]
     if event_type == "error":
         return [str(data["message"])]
+    if event_type == "transition_in":
+        return [
+            t_ms,
+            str(data["kind"]),
+            _float(data["seconds"]),
+            _int(data["at_ms"]),
+            _int(data["duration_ms"]),
+            str(data["to_track"]),
+        ]
+    if event_type == "track_change":
+        return [t_ms, str(data["from_track"]), str(data["to_track"])]
     return [t_ms, json.dumps(data, separators=(",", ":"))]
 
 

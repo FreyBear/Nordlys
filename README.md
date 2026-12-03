@@ -1,6 +1,6 @@
 # Nordlys Smart DMX-lysshow
 
-> Status: **fase 1–3** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og spiller ett dekk. Lysregissøren kjører scener mot forhåndsvisning, sACN eller Art-Net. Skallet viser transport, hendelser og DJ-kontrollene. 3D-planleggeren er ikke med ennå.
+> Status: **fase 1–4** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og kan mikse to eller flere dekk. Lysregissøren kjører scener mot forhåndsvisning, sACN eller Art-Net, og blander lyset under en låtovergang. Nettverks-DMX går gjennom en keeper som holder lyset hvis motoren dør. 3D-planleggeren er ikke med ennå.
 
 ## Visjon
 
@@ -69,7 +69,7 @@ Aktiver miljøet med `source .venv/bin/activate` på Linux og macOS, eller `.ven
 python -m pip install -e "./engine[dev]"
 ```
 
-CI installerer ikke ekstra `analysis` eller `audio`. `analysis` trengs for ekte musikk (Beat This!, librosa, matplotlib, og Demucs hvis du vil ha stems). WAV kan analyseres uten det, med en enklere slagfølger. Slik du kjører det på en mappe, står i [docs/ANALYSE.md](docs/ANALYSE.md). CI spiller gjennom null-backend.
+CI installerer ikke ekstra `analysis`, `audio` eller `mix`. `mix` er pedalboard (Rubber Band) for time-stretch. Uten det brukes overlap-add. `analysis` trengs for ekte musikk (Beat This!, librosa, matplotlib, og Demucs hvis du vil ha stems). WAV kan analyseres uten det, med en enklere slagfølger. Slik du kjører det på en mappe, står i [docs/ANALYSE.md](docs/ANALYSE.md). CI spiller gjennom null-backend.
 
 ```bash
 python -m pip install -e "./engine[analysis]"

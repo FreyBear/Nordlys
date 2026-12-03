@@ -2,7 +2,7 @@
 
 # AGENTS.md
 
-Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Linux) with a 3D light planner, an adaptive music player with its own audio engine and offline look-ahead analysis, and a light director driven by an event timeline. Status: **Phase 1 analysis** (`nordlys-analyze`, SQLite) and **Phase 2** timeline, single-deck player, and monitor. No DMX or 3D planner yet.
+Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Linux) with a 3D light planner, an adaptive music player with its own audio engine and offline look-ahead analysis, and a light director driven by an event timeline. Status: **Phases 1–4**. Analysis, timeline, multi-deck transitions, DMX with a crash failsafe. No 3D planner yet.
 
 ## 1. Read first (in this order)
 1. `docs/SPEC.md`: requirements (items marked `[?]` are open, do not invent answers).
@@ -81,4 +81,4 @@ Python commands assume the virtualenv is active. Default CI installs `./engine[d
 - Build installers: `TODO` (Phase 6).
 
 ## 9. Open items (do not decide silently)
-Whether the provisional Krumhansl-Kessler key method (ADR-018) should be replaced; failsafe behaviour; default pan/tilt speed and dimmer slew; whether blackout should also latch; hardware (fixtures, DMX interface, GPU); the Phase 1 detection-quality threshold; UI language; localhost API token; whether to ship the Open Fixture Library corpus. The strobe ceiling is 10 Hz with a 3 Hz sensitive setting (ADR-025). Audio backend, the WebSocket library, sACN/Art-Net libraries and the patch store are decided (ADR-022, ADR-023, ADR-026, ADR-027). See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.
+Whether the provisional Krumhansl-Kessler key method (ADR-018) should be replaced; default pan/tilt speed and dimmer slew; whether blackout should also latch; hardware (fixtures, DMX interface, GPU); the Phase 1 detection-quality threshold; UI language; localhost API token; whether to ship the Open Fixture Library corpus; whether the 8% stretch cap and the transition lengths in ADR-031 should change after a listening test. The strobe ceiling is 10 Hz with a 3 Hz sensitive setting (ADR-025). Crash failsafe is hold 2.5 s then a 4 s fade to an 18% warm work light, owned by a separate keeper process (ADR-029). Time-stretch is pedalboard/Rubber Band in the optional `mix` extra, with an overlap-add fallback (ADR-030). Audio backend, the WebSocket library, sACN/Art-Net libraries and the patch store are decided (ADR-022, ADR-023, ADR-026, ADR-027). See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.

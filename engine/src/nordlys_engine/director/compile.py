@@ -27,18 +27,25 @@ def compile_looks(
     now: float,
 ) -> dict[int, FixtureLook]:
     """One look per patched fixture. Buttons are applied after the scene."""
-    scene = SCENES[decision.scene_id]
-    preset = COLOR_PRESETS.get(control.color_preset or "")
+    looks = _scene_looks(decision.scene_id, music, fixtures, library, control)
+    if decision.incoming_scene_id and decision.blend > 0 and decision.incoming_scene_id in SCENES:
+        incoming = _scene_looks(decision.incoming_scene_id, music, fixtures, library, control)
+        looks = {
+            fixture_id: _lerp_look(looks[fixture_id], incoming[fixture_id], decision.blend)
+            for fixture_id in looks
+        }
     audience = _audience(fixtures, library)
-    looks: dict[int, FixtureLook] = {}
-    total = max(1, len(fixtures))
-    for index, fixture in enumerate(fixtures):
+    total_looks: dict[int, FixtureLook] = {}
+    for fixture in fixtures:
         profile = library.get(fixture.profile_key)
-        palette = preset or scene.palette
-        color = _color(scene.pattern, palette, music, index)
-        intensity = _intensity(scene.pattern, music, index, total)
-        pan, tilt = _movement(scene.movement, scene.pattern, music, index, profile)
-        strobe = _strobe(scene.pattern, music)
+        look = looks[fixture.id]
+        intensity, color, pan, tilt, strobe = (
+            look.intensity,
+            look.color,
+            look.pan,
+            look.tilt,
+            look.strobe_hz,
+        )
         if control.house:
             if _house_fixture(fixture, profile, audience):
                 intensity, color, strobe = 1.0, (1.0, 1.0, 1.0), 0.0
@@ -59,8 +66,60 @@ def compile_looks(
             if control.smoke_active(now) and profile.channel(ChannelKind.SMOKE) is not None
             else 0.0
         )
-        looks[fixture.id] = FixtureLook(intensity, color, pan, tilt, strobe, smoke)
+        total_looks[fixture.id] = FixtureLook(intensity, color, pan, tilt, strobe, smoke)
+    return total_looks
+
+
+def _scene_looks(
+    scene_id: str,
+    music: Music,
+    fixtures: tuple[PatchedFixture, ...] | list[PatchedFixture],
+    library: FixtureLibrary,
+    control: ControlSurface,
+) -> dict[int, FixtureLook]:
+    scene = SCENES[scene_id]
+    preset = COLOR_PRESETS.get(control.color_preset or "")
+    looks: dict[int, FixtureLook] = {}
+    total = max(1, len(fixtures))
+    for index, fixture in enumerate(fixtures):
+        profile = library.get(fixture.profile_key)
+        palette = preset or scene.palette
+        looks[fixture.id] = FixtureLook(
+            _intensity(scene.pattern, music, index, total),
+            _color(scene.pattern, palette, music, index),
+            *_movement(scene.movement, scene.pattern, music, index, profile),
+            _strobe(scene.pattern, music),
+            0.0,
+        )
     return looks
+
+
+def _lerp_look(outgoing: FixtureLook, incoming: FixtureLook, blend: float) -> FixtureLook:
+    """Crossfade two looks. Movement eases across; strobe eases out."""
+    amount = min(1.0, max(0.0, blend))
+    color = (
+        (1.0 - amount) * outgoing.color[0] + amount * incoming.color[0],
+        (1.0 - amount) * outgoing.color[1] + amount * incoming.color[1],
+        (1.0 - amount) * outgoing.color[2] + amount * incoming.color[2],
+    )
+    pan = _lerp_optional(outgoing.pan, incoming.pan, amount)
+    tilt = _lerp_optional(outgoing.tilt, incoming.tilt, amount)
+    return FixtureLook(
+        (1.0 - amount) * outgoing.intensity + amount * incoming.intensity,
+        color,
+        pan,
+        tilt,
+        outgoing.strobe_hz * (1.0 - amount),
+        0.0,
+    )
+
+
+def _lerp_optional(left: float | None, right: float | None, amount: float) -> float | None:
+    if left is None and right is None:
+        return None
+    start = 0.5 if left is None else left
+    end = 0.5 if right is None else right
+    return (1.0 - amount) * start + amount * end
 
 
 def _color(

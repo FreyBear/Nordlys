@@ -19,7 +19,7 @@ from nordlys_engine.library.errors import LibrarySchemaError
 from nordlys_engine.library.tags import TrackTags
 from nordlys_engine.platform.paths import user_data_dir
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _CREATE = """
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -93,6 +93,31 @@ CREATE TABLE IF NOT EXISTS phrases (
     end_s REAL NOT NULL,
     bar_start INTEGER NOT NULL,
     bars INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS transitions_log (
+    id INTEGER PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    plan_version INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    from_track TEXT NOT NULL,
+    to_track TEXT NOT NULL,
+    at_ms INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    tempo_ratio REAL NOT NULL
+);
+"""
+
+_TRANSITIONS = """
+CREATE TABLE IF NOT EXISTS transitions_log (
+    id INTEGER PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    plan_version INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    from_track TEXT NOT NULL,
+    to_track TEXT NOT NULL,
+    at_ms INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    tempo_ratio REAL NOT NULL
 );
 """
 
@@ -408,6 +433,62 @@ class LibraryStore:
                 documents.append(document)
         return documents
 
+    def list_documents(self, analysis_version: str) -> list[dict[str, Any]]:
+        """Every stored document at one analysis version, ordered by hash."""
+        rows = self._conn.execute(
+            """
+            SELECT t.content_sha256 AS content_sha256
+            FROM tracks AS t
+            JOIN analyses AS a ON a.track_id = t.id
+            WHERE a.analysis_version = ?
+            ORDER BY t.content_sha256
+            """,
+            (analysis_version,),
+        ).fetchall()
+        documents: list[dict[str, Any]] = []
+        for row in rows:
+            document = self.get_document(str(row["content_sha256"]), analysis_version)
+            if document is not None:
+                documents.append(document)
+        return documents
+
+    def log_transition(
+        self,
+        *,
+        plan_version: int,
+        kind: str,
+        from_track: str,
+        to_track: str,
+        at_ms: int,
+        duration_ms: int,
+        tempo_ratio: float,
+    ) -> None:
+        """Append one planned transition. The player calls this on go-to-next."""
+        with self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO transitions_log (
+                    created_at, plan_version, kind, from_track, to_track,
+                    at_ms, duration_ms, tempo_ratio
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    _now(),
+                    plan_version,
+                    kind,
+                    from_track,
+                    to_track,
+                    at_ms,
+                    duration_ms,
+                    tempo_ratio,
+                ),
+            )
+
+    def transition_count(self) -> int:
+        row = self._conn.execute("SELECT COUNT(*) AS n FROM transitions_log").fetchone()
+        return int(row["n"]) if row is not None else 0
+
     def _upsert_track(self, document: Mapping[str, Any], now: str) -> int:
         digest = str(document["content_sha256"])
         existing = self._conn.execute(
@@ -468,10 +549,19 @@ class LibraryStore:
             "SELECT value FROM schema_meta WHERE key = 'schema_version'"
         ).fetchone()
         version = int(current["value"]) if current is not None else 0
-        if version != SCHEMA_VERSION:
+        if version == SCHEMA_VERSION:
+            return
+        if version > SCHEMA_VERSION or version < 1:
             raise LibrarySchemaError(
                 f"{self.path} has schema version {version}; this build expects {SCHEMA_VERSION}"
             )
+        if version < 2:
+            self._conn.executescript(_TRANSITIONS)
+            self._conn.execute(
+                "UPDATE schema_meta SET value = ? WHERE key = 'schema_version'",
+                (str(SCHEMA_VERSION),),
+            )
+            self._conn.commit()
 
 
 def _events_from_sections(sections: list[sqlite3.Row]) -> list[dict[str, Any]]:

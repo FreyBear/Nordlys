@@ -229,6 +229,27 @@ async def _command(
             if not isinstance(track_id, str) or not track_id:
                 raise PlayerError("track_id must be a string")
             player.load_track(track_id)
+        elif command == "go_next":
+            player.go_to_next_now()
+        elif command == "level":
+            level = message.get("level")
+            if not isinstance(level, str):
+                raise PlayerError("level must be a string")
+            direction = message.get("direction")
+            genre = message.get("genre")
+            track_id = message.get("track_id")
+            if direction is not None and not isinstance(direction, str):
+                raise PlayerError("direction must be a string")
+            if genre is not None and not isinstance(genre, str):
+                raise PlayerError("genre must be a string")
+            if track_id is not None and not isinstance(track_id, str):
+                raise PlayerError("track_id must be a string")
+            player.set_level(
+                level,
+                direction=direction if isinstance(direction, str) else None,
+                genre=genre if isinstance(genre, str) else None,
+                track_id=track_id if isinstance(track_id, str) else None,
+            )
         elif command == "control":
             if show is None:
                 raise PlayerError("no show is running")

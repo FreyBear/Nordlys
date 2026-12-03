@@ -22,6 +22,8 @@ Vinduet som publiseres er `[posisjon, posisjon + horizon_ms]`. Standardhorisonte
 | `section` | start på en lagret seksjon | `name`, `end_ms`, `confidence` |
 | `drop_in` | nedtelling mens et drop ligger i horisonten | `bars`, `at_ms`, `confidence` |
 | `energy` | hvert energipunkt i horisonten | `now`, `horizon` (liste med `in_ms` og `level`, høyst 32 punkt) |
+| `transition_in` | når «gå videre nå» har lagt en plan | `kind` (`crossfade`, `bass_swap`, `echo_out`, `cut`), `seconds` (tid til start), `at_ms` (frasegrensen), `duration_ms`, `to_track`, valgfritt `to_energy` |
+| `track_change` | når det inngående dekket overtar klokken | `from_track`, `to_track` |
 | `state` | avspillingstilstand | `transport` (`playing`, `paused`, `stopped`), `position_ms` |
 | `status` | første melding til en ny WebSocket-klient | motorversjon, transport, varighet, backend |
 | `error` | bare til klienten som sendte en ugyldig kommando | `message` |
@@ -79,7 +81,11 @@ Kommandoer fra klienten:
 {"command": "pause"}
 {"command": "seek", "position_ms": 1500}
 {"command": "load", "track_id": "synthetic:grid"}
+{"command": "level", "level": "safe", "direction": "up"}
+{"command": "go_next"}
 ```
+
+`level` er `safe`, `steered`, `exploratory` eller `manual`. `steered` bruker `direction` `up` eller `down`. `manual` trenger `track_id`. `go_next` planlegger neste frasegrense og sender `transition_in` med ny `plan_version`.
 
 Engangstoken for API-et er fortsatt åpent. Bindingen er localhost.
 
@@ -95,6 +101,8 @@ UDP, standard `127.0.0.1:9000`. Adressen er `/timeline/<type>`.
 | `/timeline/drop_in` | `bars`, `at_ms`, `t_ms`, `confidence` |
 | `/timeline/section` | `t_ms`, `name`, `end_ms`, `confidence` |
 | `/timeline/energy` | `t_ms`, `now`, JSON-streng for `horizon` |
+| `/timeline/transition_in` | `t_ms`, `kind`, `seconds`, `at_ms`, `duration_ms`, `to_track` |
+| `/timeline/track_change` | `t_ms`, `from_track`, `to_track` |
 | `/timeline/state` | `t_ms`, `transport`, `position_ms` |
 | `/timeline/status` | `version`, `transport`, `position_ms` |
 

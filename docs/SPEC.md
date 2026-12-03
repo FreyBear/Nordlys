@@ -150,7 +150,7 @@ Valgt liste (12 funksjoner; beslutning 2. des. 2026):
 - M8.1 MÅ støtte **sACN (E1.31)** og **Art-Net** over nettverk først; flere univers; konfigurerbar bildefrekvens (mål ca. 40 Hz, `[?]` skal avgjøres).
 - M8.2 USB-DMX (Enttec Open DMX/DMX USB Pro e.l., via `pyftdi`) er **senere**; krever ulike drivere per OS.
 - M8.3 Utgangen eier siste ord: begrensning av intensitet, strobe, pan/tilt (modul 2).
-- M8.4 Rolig "failsafe": ved krasj/stopp av motoren MÅ lysene gå til et definert, trygt nivå (eller holde siste scene) som er konfigurerbart `[?]`.
+- M8.4 Rolig "failsafe": ved krasj/stopp av motoren MÅ lysene holde siste look et par sekunder og så tone til et dempet, statisk arbeidslys. Aldri bråsvart, og aldri en strobe eller bevegelse som blir stående. Standard er 2,5 s hold, 4 s fade og 18 % varmhvit (ADR-029). Tidene og nivået kan settes. Det MÅ virke selv om motorprosessen er død. Lampens egen DMX-loss-innstilling er et tillegg, ikke erstatningen.
 - M8.5 En virtuell utgang MÅ mate 3D-forhåndsvisningen.
 
 ## 9. Overordnede ikke-funksjonelle krav
@@ -194,7 +194,7 @@ Tallene i tabellen er mål, ikke en garanti. Fase 2 har målt programvarestien o
 8. UI-språk.
 9. OFL-repoets LICENSE er MIT (sjekket 2026-12-03, ADR-027). Korpuset er ikke pakket med programmet ennå. GDTF-profiler som følger med, er fortsatt `[?]`.
 10. Web-remoten bruker PIN og er av til PIN er satt (ADR-028). Engangstoken for localhost-API-et er fortsatt `[?]`.
-11. Failsafe-oppførsel ved motorkrasj.
+11. Failsafe er besluttet (ADR-029): hold 2,5 s, fade 4 s, 18 % varmhvit, egen keeper-prosess. Hvilken DMX-loss-scene den enkelte lampen har, er fortsatt avhengig av lampen.
 12. Spesifikke åpne punkter i kartleggingen merket `?` (f.eks. MVR-støtte i QLC+, enkelte funksjoner i lukkede programmer) er ikke bekreftet.
 13. Hva er "sjangertilpasning" i detalj: skal regissøren velge palett/stil per sjanger?
 

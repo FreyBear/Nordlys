@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nordlys-engine"
 version = "0.1.0"
-description = "Nordlys smart DMX light show engine. Analysis, timeline, one deck and DMX."
+description = "Nordlys smart DMX light show engine. Analysis, timeline, decks, transitions and DMX."
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12"
 classifiers = [
@@ -41,6 +41,11 @@ midi = [
 audio = [
   "miniaudio>=1.73",
 ]
+# Rubber Band via pedalboard. CI does not install this. Without it, time-stretch
+# uses the overlap-add fallback in nordlys_engine.transitions.stretch (ADR-030).
+mix = [
+  "pedalboard>=0.9.16",
+]
 # Heavy analysis stack. Default CI installs only the dev extra, never this one
 # and never audio. Do not add the demucs "quantized" extra: it pulls diffq (CC BY-NC).
 # demucs pins torch<2.3 and numpy<2 on Intel macOS only.
@@ -55,6 +60,7 @@ analysis = [
 [project.scripts]
 nordlys-engine = "nordlys_engine.__main__:main"
 nordlys-analyze = "nordlys_engine.analysis.cli:main"
+nordlys-dmx-keeper = "nordlys_engine.dmx.keeper:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -97,5 +103,6 @@ module = [
   "pygdtf",
   "mido",
   "rtmidi",
+  "pedalboard",
 ]
 ignore_missing_imports = true
