@@ -1,6 +1,6 @@
 # Kravspesifikasjon (SPEC)
 
-Sist oppdatert: 2. desember 2026. Status: **utkast v0.1**, basert på samtalen med Ingve og to forundersøkelser (se "Kilder").
+Sist oppdatert: 3. desember 2026. Status: **utkast v0.1**, basert på samtalen med Ingve og to forundersøkelser (se "Kilder").
 
 Konvensjon: **MÅ** = krav, **BØR** = sterkt ønske, **KAN** = valgfritt/senere. `[?]` = ubekreftet eller åpent. Tall merket **(mål, skal måles)** er ønsker, ikke målte verdier.
 
@@ -168,7 +168,7 @@ Valgt liste (12 funksjoner; beslutning 2. des. 2026):
 
 ## 10. Ytelsesmål (alle **mål, skal måles**)
 
-Ingenting her er målt. Tallene er utgangspunkt for måling i fase 2–3.
+Tallene i tabellen er mål, ikke en garanti. Fase 2 har målt programvarestien og en klokket null-enhet. Resultatene står i [LATENS.md](LATENS.md). Lyd-til-lys via DMX og lydutgang mot et fysisk lydkort er ikke målt.
 - Lyd-til-lys-latens (hendelse til DMX ut): mål < 30 ms `[skal måles]`.
 - Lydutgang-latens: mål < 20–30 ms `[skal måles, avhenger av OS/driver]`.
 - DMX-bildefrekvens: mål 40 Hz `[skal måles]`.
@@ -184,7 +184,7 @@ Ingenting her er målt. Tallene er utgangspunkt for måling i fase 2–3.
 
 ## 12. Åpne spørsmål
 
-1. **Latensmål** må måles (se pkt. 10).
+1. **Latensmål:** programvarestien er målt i fase 2 ([LATENS.md](LATENS.md)). Fysisk lydkort og DMX gjenstår (pkt. 10).
 2. Maks strobe-frekvens og regelkrav for publikum.
 3. Hvilke lamper og DMX-grensesnitt har Ingve (ikke avklart i samtalen)?
 4. Kun privat/undervisning, eller salg senere?

@@ -1,6 +1,6 @@
 # Nordlys Smart DMX-lysshow
 
-> Status: **fase 0-skjelett** (2. desember 2026). Motoren og Tauri-skallet bygger, men det finnes ingen analyse, avspilling eller DMX ennå.
+> Status: **fase 2** (3. desember 2026). Motoren publiserer en hendelsestidslinje fra lagret analyse og spiller ett dekk. Skallet viser transport og hendelser over WebSocket. Detektor, DMX og 3D-planlegger er ikke med ennå.
 
 ## Visjon
 
@@ -31,11 +31,27 @@ Spilleren er hjernen: den analyserer musikken og mater lyset. DJ-en har bare noe
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): arkitektur
 - [docs/ROADMAP.md](docs/ROADMAP.md): faser og akseptkriterier
 - [docs/DECISIONS.md](docs/DECISIONS.md): beslutningslogg (ADR)
+- [docs/TIDSLINJE.md](docs/TIDSLINJE.md): skjema `timeline/0.1`
+- [docs/LATENS.md](docs/LATENS.md): målte tider fra fase 2
 - [AGENTS.md](AGENTS.md): instrukser til AI-kodeagenter (engelsk)
 
 ## Utvikling
 
-Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Fase 0 er et tomt skjelett: motoren logger versjonen og avslutter, skallet viser en plassholder og snakker ikke med motoren. Agentinstrukser står i [AGENTS.md](AGENTS.md).
+Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Agentinstrukser står i [AGENTS.md](AGENTS.md).
+
+Monitoren og motoren startes hver for seg. I ett terminalvindu, med miljøet aktivt:
+
+```bash
+python -m nordlys_engine --serve --demo --backend null
+```
+
+`--demo` laster et syntetisk rutenett (ingen lydfil). `--backend null` spiller uten lydkort. Deretter, i `app/`:
+
+```bash
+npm run dev
+```
+
+Skallet kobler til `ws://127.0.0.1:8765`. Et annet WebSocket-endepunkt kan settes med `?ws=` i adressen.
 
 ### Motor (Python 3.12)
 
@@ -51,7 +67,7 @@ Aktiver miljøet med `source .venv/bin/activate` på Linux og macOS, eller `.ven
 python -m pip install -e "./engine[dev]"
 ```
 
-Ikke installer ekstra `analysis` i fase 0. Det lister bare de tunge pakkene `torch`, `demucs` og `beat-this`, og CI installerer dem ikke.
+Ikke installer ekstra `analysis` i CI. Det lister bare de tunge pakkene `torch`, `demucs` og `beat-this`. Ekstra `audio` (`miniaudio`) er valgfritt og brukes ikke i CI. CI spiller gjennom null-backend.
 
 Fra katalogen `engine/`, med miljøet aktivt:
 

@@ -1,6 +1,6 @@
 # Veikart
 
-Sist oppdatert: 2. desember 2026. Mål: brukbar MVP raskt, og bygge det unike først. Anbefaling fra planleggingen: start med hendelsestidslinjen og analysen, fordi alt annet bygger på dem. Tidsanslag er bevisst utelatt (ikke avklart).
+Sist oppdatert: 3. desember 2026. Mål: brukbar MVP raskt, og bygge det unike først. Anbefaling fra planleggingen: start med hendelsestidslinjen og analysen, fordi alt annet bygger på dem. Tidsanslag er bevisst utelatt (ikke avklart).
 
 ## Fase 0: Repo og CI-skjelett
 **Mål:** tomt, men byggbart prosjekt på alle tre OS.
@@ -21,6 +21,8 @@ Sist oppdatert: 2. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 - Enkel egen spiller (ett dekk, spill/pause/seek) med masterklokke; valg av lydbackend etter latenstest.
 - Monitor-UI som viser hendelser.
 **Akseptkriterier:** `beat`, `bar`, `phrase`, `drop_in`, `energy` publiseres korrekt mot analysen; timing og latens **måles og dokumenteres** (mål i SPEC pkt. 10); dokumentert skjema.
+
+**Status 3. desember 2026:** Skjema `timeline/0.1`, intern buss, OSC, WebSocket, ett dekk (spill/pause/spol) og monitor-UI er implementert. Målingene står i [LATENS.md](LATENS.md). Fase 1-detektoren skriver ennå ikke SQLite. Tidslinjen leser det lageret, og tester og `--demo` bruker et syntetisk rutenett. Lyd mot et fysisk lydkort og lyd-til-lys via DMX er ikke målt.
 
 ## Fase 3: DMX-ut, lampemodell, ~10 scener og DJ-knapper
 **Mål:** et første fungerende lysshow.

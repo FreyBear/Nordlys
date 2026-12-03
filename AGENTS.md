@@ -2,7 +2,7 @@
 
 # AGENTS.md
 
-Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Linux) with a 3D light planner, an adaptive music player with its own audio engine and offline look-ahead analysis, and a light director driven by an event timeline. Status: **Phase 0 skeleton** (engine package and Tauri shell). No feature logic yet.
+Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Linux) with a 3D light planner, an adaptive music player with its own audio engine and offline look-ahead analysis, and a light director driven by an event timeline. Status: **Phase 2** timeline, single-deck player, and monitor. No detector, DMX, or 3D planner yet.
 
 ## 1. Read first (in this order)
 1. `docs/SPEC.md`: requirements (items marked `[?]` are open, do not invent answers).
@@ -14,7 +14,7 @@ Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Li
 - Make **small, focused changes**: one concern per commit/PR.
 - **Tests are required** for new behaviour: `pytest` for the engine, Vitest for the UI (ADR-015).
 - Do not invent facts, versions, benchmarks or license terms. If unsure, mark `TODO` / `[?]` and ask.
-- Latency/performance numbers in docs are **goals to be measured**; never present them as measured.
+- Latency/performance numbers in SPEC are **goals to be measured**; never present them as measured. Figures that were measured belong in `docs/LATENS.md` and must name the method.
 - When you make an architectural choice (library, protocol, schema, storage), **add an ADR to `docs/DECISIONS.md`** in the same change.
 - **Keep docs in sync**: if code changes behaviour described in SPEC/ARCHITECTURE, update them in the same change. The event schema lives in `docs/ARCHITECTURE.md` and must match the code.
 - Human-facing docs are Norwegian bokmål; code, identifiers, comments, commit messages, and this file are English.
@@ -63,9 +63,11 @@ Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Li
 - Do not push, force-push or rewrite shared history without the owner's approval.
 
 ## 8. How to run things
-Python commands assume the virtualenv is active. Do not install the `analysis` extra in Phase 0 (it lists `torch`, `demucs`, and `beat-this` only; CI does not install it).
+Python commands assume the virtualenv is active. Do not install the `analysis` extra (it lists `torch`, `demucs`, and `beat-this` only; CI does not install it). Do not install the optional `audio` extra in CI; tests use the null backend (ADR-017).
 
 - Set up engine env: `python3.12 -m venv .venv` on Linux/macOS, or `py -3.12 -m venv .venv` on Windows. Activate with `source .venv/bin/activate` (Linux/macOS) or `.venv\Scripts\activate` (Windows cmd). Then, from the repo root: `python -m pip install -e "./engine[dev]"`.
+- Serve the Phase 2 engine (synthetic grid, no sound card): `python -m nordlys_engine --serve --demo --backend null`.
+- Repeat the latency probe: `cd engine && python -m nordlys_engine.audio.latency_probe`.
 - Run engine tests: `cd engine && pytest`.
 - Lint/format: `cd engine && ruff check .` and `cd engine && ruff format --check .`. Apply with `ruff format .`.
 - Typecheck: `cd engine && mypy` (basic mode, not `--strict`).
@@ -77,4 +79,4 @@ Python commands assume the virtualenv is active. Do not install the `analysis` e
 - Build installers: `TODO` (Phase 6).
 
 ## 9. Open items (do not decide silently)
-Audio backend (miniaudio vs sounddevice); API server library; key-detection method without Essentia; strobe limit value; failsafe behaviour; hardware (fixtures, DMX interface, GPU); UI language. See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.
+Key-detection method without Essentia; strobe limit value; failsafe behaviour; hardware (fixtures, DMX interface, GPU); UI language; localhost API token. Audio backend and the WebSocket library are decided (ADR-016, ADR-017). See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.

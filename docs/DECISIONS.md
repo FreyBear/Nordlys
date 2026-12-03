@@ -70,9 +70,32 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 - **Begrunnelse:** Svelte er lett, raskt og enkelt å lære, også for studenter. Det fungerer godt med Tauri og Three.js.
 - **Konsekvenser:** `app/` er et Svelte 5 + Vite-prosjekt. UI-rammeverk er ikke lenger et åpent spørsmål. Ingen WebSocket mot motoren i fase 0. Bundle-id er fortsatt `app.nordlys.desktop` inntil eieren velger en ekte. CI kjører Vitest, `svelte-check` og `tauri build --no-bundle`, ikke installasjonspakker (fase 6) og ikke PyInstaller-sidecar.
 
+## ADR-016: WebSocket-biblioteket er websockets
+- **Kontekst:** Arkitekturen lot API-serveren stå åpen mellom `websockets` og FastAPI. Fase 2 skal sende tidslinjen ut, og fase 0 manglet motorstatus over WebSocket. Ingve har sagt at FastAPI ikke skal inn nå, og at den kan legges til senere.
+- **Beslutning:** Motorens API i fase 2 er et localhost-WebSocket servert med `websockets` (målt mot 17.4, BSD-3-Clause). Ingen FastAPI. Tatt 2026-12-03.
+- **Begrunnelse:** Tidslinjen er en strøm av JSON-hendelser, ikke et REST-API. `websockets` er rent Python med wheel for Windows, macOS og Linux, og holder CI fri for et HTTP-rammeverk. Nettbrett-remoten kan senere få HTTP ved siden av, uten å bytte ut tidslinjestrømmen.
+- **Konsekvenser:** `nordlys_engine.api` starter `websockets`. Serveren binder bare `127.0.0.1`. Engangstoken er fortsatt åpen. FastAPI er ikke utelukket for alltid.
+
+## ADR-017: Lydbackend er miniaudio, med null-utgang i CI
+- **Kontekst:** SPEC ber om valg mellom miniaudio og sounddevice etter en latenstest. Lyd-I/O skal ligge bak `AudioBackend`. CI skal være grønn på tre OS uten lydkort, og tunge eller native avhengigheter skal være valgfrie.
+- **Beslutning:** Avspilling går gjennom miniaudio når ekstra `audio` er installert. Ellers, og når enheten ikke lar seg åpne, brukes en ren Python-null-backend som klokker i 10 ms-blokker. sounddevice tas ikke inn. Tatt 2026-12-03 etter målingen i `docs/LATENS.md`.
+- **Begrunnelse:** På en Linux-maskin uten lydkort holdt miniaudio 1.73 sin `Backend.NULL` en forespurt 10 ms-periode (median 10,13–10,14 ms over tre kjøringer, 480 rammer ved 48 kHz). Det er under SPEC-målet på 20–30 ms for den enheten. Wheel finnes for Windows, macOS og Linux og bunter C-biblioteket. API-et bruker `array.array` og krever ikke NumPy. sounddevice 0.5.6 feilet uten NumPy, har ingen manylinux-wheel (Linux trenger systemets libportaudio), og hadde ingen klokket enhet å måle mot. En ALSA-null-plugin blokkerer ikke, så callback-intervallet der er ikke utgangslatens.
+- **Konsekvenser:** `pip install -e "./engine[audio]"` legger inn miniaudio. CI installerer det ikke. `--backend null` tvinger null-utgang. `--backend auto` prøver miniaudio og faller tilbake. Lydutgang mot et fysisk lydkort er ikke målt. OS-kallet ligger i `nordlys_engine.platform.miniaudio_output` og velger ikke OS selv; miniaudio gjør det.
+
+## ADR-018: Analyse lagres som rader i SQLite
+- **Kontekst:** Arkitekturen lot lagringsformatet for taktslag og energi stå åpent, med BLOB som ett forslag. Fase 2 skal bygge tidslinjen fra analysen fase 1 lagrer. Detektoren er ikke skrevet ennå.
+- **Beslutning:** Bibliotekskjema versjon 1 har tabellene `tracks`, `analysis`, `beats`, `sections` og `energy`. Taktslag, seksjoner og energipunkt er rader med heltalls-millisekunder, ikke en komprimert BLOB. Tatt 2026-12-03.
+- **Begrunnelse:** Rader kan leses og testes uten et eget pakkeformat. Et spor på noen minutter er noen tusen rader. BLOB kan vurderes på nytt hvis store arkiv krever det.
+- **Konsekvenser:** Fase 1 skal skrive dette skjemaet. Tidslinjen leser det. Båndkolonnene `low`, `mid` og `high` kan være tomme. `timeline/0.1` sender bare den brede `level`-verdien.
+
+## ADR-019: Tidslinjeskjema timeline/0.1 og 16 takters horisont
+- **Kontekst:** Arkitekturen hadde et utkast. SPEC krever et horisontfelt. Forslaget for horisonten var 16–32 takter, uten valgt verdi. Fase 2 skal publisere `beat`, `bar`, `phrase`, `drop_in`, `section`, `energy` og avspillingstilstand.
+- **Beslutning:** Skjemaet er `timeline/0.1`, med JSON Schema i `docs/schemas/timeline-0.1.schema.json` og forklaring i `docs/TIDSLINJE.md`. Hver hendelse har `horizon_ms`. Standardhorisonten er 16 takter, regnet fra BPM og taktslag per takt, og kan settes med `--horizon-bars`. `section` er seksjonsstart (SPEC-utkastet sa `section_change`). `state` er transport. `status` er motorens hallo på WebSocket. `drop_in` teller ned i hele takter mens droppet ligger i horisonten, med `at_ms` som dropptid. Energien har høyst 32 punkt i `horizon`. Tatt 2026-12-03.
+- **Begrunnelse:** 16 takter er den lave enden av forslaget og er nok til at et lysshow kan se et drop komme, uten å sende hele låta ved hver spoling. Feltnavnene følger utkastet der det var entydig, og SPEC der utkastet manglet horisont og transport.
+- **Konsekvenser:** OSC-adressene er `/timeline/<type>`, med argumentene i `docs/TIDSLINJE.md`. En senere uforenlig endring får et nytt skjemanavn. 16 takter er et startvalg, ikke en tunet verdi.
+
 ## Åpne beslutninger (ikke tatt)
-- Lydbackend: miniaudio vs. sounddevice.
-- API-server-bibliotek (`websockets` eller FastAPI).
 - Tonearts-algoritme uten Essentia.
 - Strobe-grense (verdi) og failsafe-oppførsel.
 - Maskinvare: hvilke lamper/DMX-grensesnitt Ingve har; GPU.
+- UI-språk. Skallet er fortsatt engelsk, som i fase 0.

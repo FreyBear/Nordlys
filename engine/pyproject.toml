@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nordlys-engine"
 version = "0.0.0"
-description = "Nordlys smart DMX light show engine (Phase 0 skeleton)."
+description = "Nordlys smart DMX light show engine."
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12"
 classifiers = [
@@ -13,15 +13,23 @@ classifiers = [
 ]
 dependencies = [
   "platformdirs>=4.2",
+  "python-osc>=1.8",
+  "websockets>=13",
 ]
 
 [project.optional-dependencies]
 dev = [
+  "jsonschema>=4.18",
   "mypy>=1.14",
   "pytest>=8.3",
   "ruff>=0.9",
 ]
-# Heavy analysis stack. Phase 0 CI installs only the dev extra, never this one.
+# Optional playback. CI does not install this; tests use the null backend.
+# miniaudio 1.73 is the version measured in docs/LATENS.md (ADR-017).
+audio = [
+  "miniaudio>=1.73",
+]
+# Heavy analysis stack. CI installs the dev extra, never this one and never audio.
 # Torch wheels are platform-specific. Whether demucs and beat-this resolve
 # together is unchecked until Phase 1 (demucs caps torch on Intel macOS only).
 analysis = [

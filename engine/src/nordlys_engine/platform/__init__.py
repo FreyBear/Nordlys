@@ -1,7 +1,8 @@
 """Operating-system adapters.
 
-All OS-specific code belongs in this package. Phase 0 only resolves application
-directories through :mod:`nordlys_engine.platform.paths`.
+All OS-specific code belongs in this package. Paths come from
+:mod:`nordlys_engine.platform.paths`. Playback through miniaudio is loaded
+on demand from :mod:`nordlys_engine.platform.miniaudio_output`.
 """
 
 from nordlys_engine.platform.paths import (

@@ -1,6 +1,7 @@
 """Nordlys engine.
 
-Phase 0 skeleton: no analysis, playback, timeline, or DMX behaviour yet.
+Phase 2 plays one deck and publishes a ``timeline/0.1`` look-ahead from
+analysis stored in SQLite. DMX and the Phase 1 detector are not here.
 """
 
 from importlib.metadata import PackageNotFoundError, version

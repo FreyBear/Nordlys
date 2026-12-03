@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "timeline/0.1",
+  "title": "Nordlys timeline event",
+  "description": "One event on the Nordlys master clock. t_ms is when the musical event occurs, except drop_in and state, whose t_ms is the clock time of the announcement. Consumers plan drops against data.at_ms. horizon_ms is how far ahead of the playhead this plan applies.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "type", "t_ms", "plan_version", "track_id", "horizon_ms", "data"],
+  "properties": {
+    "schema": { "const": "timeline/0.1" },
+    "type": {
+      "enum": ["beat", "bar", "phrase", "drop_in", "section", "energy", "state", "status", "error"]
+    },
+    "t_ms": { "type": "integer", "minimum": 0 },
+    "plan_version": { "type": "integer", "minimum": 1 },
+    "track_id": { "type": "string" },
+    "horizon_ms": { "type": "integer", "minimum": 0 },
+    "revises": { "type": "integer", "minimum": 1 },
+    "data": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "beat" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/beat" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "bar" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/bar" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "phrase" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/phrase" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "drop_in" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/dropIn" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "section" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/section" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "energy" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/energy" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/state" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "status" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/status" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "error" } }, "required": ["type"] },
+      "then": { "properties": { "data": { "$ref": "#/$defs/error" } } }
+    }
+  ],
+  "$defs": {
+    "beat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bpm", "beat_in_bar", "bar", "phrase_bar"],
+      "properties": {
+        "bpm": { "type": "number", "exclusiveMinimum": 0 },
+        "beat_in_bar": { "type": "integer", "minimum": 1 },
+        "bar": { "type": "integer", "minimum": 1 },
+        "phrase_bar": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "bar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bar", "bpm", "beats_per_bar"],
+      "properties": {
+        "bar": { "type": "integer", "minimum": 1 },
+        "bpm": { "type": "number", "exclusiveMinimum": 0 },
+        "beats_per_bar": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "phrase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phrase", "bar", "bars", "bpm"],
+      "properties": {
+        "phrase": { "type": "integer", "minimum": 1 },
+        "bar": { "type": "integer", "minimum": 1 },
+        "bars": { "type": "integer", "minimum": 1 },
+        "bpm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "dropIn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bars", "at_ms", "confidence"],
+      "properties": {
+        "bars": { "type": "integer", "minimum": 1 },
+        "at_ms": { "type": "integer", "minimum": 0 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "end_ms", "confidence"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "end_ms": { "type": "integer", "minimum": 0 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "energy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["now", "horizon"],
+      "properties": {
+        "now": { "type": "number" },
+        "horizon": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/energyPoint" }
+        }
+      }
+    },
+    "energyPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["in_ms", "level"],
+      "properties": {
+        "in_ms": { "type": "integer", "minimum": 1 },
+        "level": { "type": "number" }
+      }
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transport", "position_ms"],
+      "properties": {
+        "transport": { "enum": ["playing", "paused", "stopped"] },
+        "position_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine",
+        "version",
+        "transport",
+        "position_ms",
+        "ready",
+        "duration_ms",
+        "backend",
+        "sample_rate"
+      ],
+      "properties": {
+        "engine": { "const": "nordlys-engine" },
+        "version": { "type": "string", "minLength": 1 },
+        "transport": { "enum": ["playing", "paused", "stopped"] },
+        "position_ms": { "type": "integer", "minimum": 0 },
+        "ready": { "type": "boolean" },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "backend": { "type": "string", "minLength": 1 },
+        "sample_rate": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message"],
+      "properties": {
+        "message": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}
