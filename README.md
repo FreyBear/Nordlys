@@ -1,6 +1,6 @@
 # Nordlys Smart DMX-lysshow
 
-> Status: **fase 1–4** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og kan mikse to eller flere dekk. Lysregissøren kjører scener mot forhåndsvisning, sACN eller Art-Net, og blander lyset under en låtovergang. Nettverks-DMX går gjennom en keeper som holder lyset hvis motoren dør. 3D-planleggeren er ikke med ennå.
+> Status: **fase 1–5** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og kan mikse to eller flere dekk. Lysregissøren kjører scener mot forhåndsvisning, sACN eller Art-Net, og blander lyset under en låtovergang. Nettverks-DMX går gjennom en keeper som holder lyset hvis motoren dør. Skallet har en 3D-rigg med MVR, automatiske roller og en simulator som følger DMX-forhåndsvisningen. Språket er engelsk, med norsk i innstillingene.
 
 ## Visjon
 

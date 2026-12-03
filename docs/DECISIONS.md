@@ -166,13 +166,26 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 - **Begrunnelse:** Frasegrensen er kravet. Tallene er små nok til at Safe og Exploratory ikke velger det samme sporet i testsettet, og store nok til at en vanlig house-låt kan møtes.
 - **Konsekvenser:** `transitions_log` ligger i bibliotekets SQLite (skjemaversjon 2). Lysblandingen kjører i overgangsvinduet og viker for momentary DJ-knapper og for hold. Et planlagt drop viker for en pågående låtovergang. Ingve kan endre tallene senere.
 
+## ADR-032: 3D-rigg med pymvr, automatiske roller og samme DMX som lampene
+- **Kontekst:** Fase 5 skal plassere lamper, lese GDTF og OFL, lagre riggen som MVR, foreslå roller og tegne showet fra `PreviewOutput`. OFL-korpuset skal ikke pakkes med. Pan/tilt-området til en ekte lampe er ikke målt.
+- **Beslutning:** Tatt 2026-12-03. Rigg er en MVR-fil, ikke rader i `patch.sqlite`. Lesing og skriving går gjennom `pymvr` 1.0.7 (MIT, sjekket mot LICENSE i den installerte pakken). Koordinatene er meter i MVR-aksene: +X mot høyre, +Y oppover scenen, bort fra publikum, +Z opp. Rotasjon er grader, yaw (Z), så pitch (Y), så roll (X). En hengende lampe peker ned i hvile. En stående lampe peker mot publikum (−Y). I simulatoren er pan 0,5 og tilt 0,5 hvile. Pan går ±180° rundt Z, tilt ±90° og løfter strålen. Det er tegnekonvensjonen, ikke lampens fysiske område. Roller settes deterministisk fra evner og plassering (`front`, `wash`, `back`, `side`, `effect` for beam/effekter, `strobe`, `blinder`, `audience`, `floor`). Brukeren kan overstyre. Advarsler har kode, alvorlighet og et forslag. Skallet tegner med Three.js 0.187.0 (MIT, `license`-feltet i pakken). Noen små, selvskrevne profiler i OFL-JSON og GDTF følger med. De er ikke kopiert fra Open Fixture Library.
+- **Begrunnelse:** `pymvr` er biblioteket BlenderDMX bruker, så en rundtur der er den MVR-en andre verktøy i samme familie leser. Å skrive MVR-XML selv ville duplisere det. Three.js er allerede valgt i arkitekturen (ADR-003, ADR-015). Egen forhåndsvisningsmatte finnes ikke; bytene kommer fra porten som allerede finnes.
+- **Konsekvenser:** `pymvr` er en vanlig avhengighet. `--rig` laster en MVR. `--demo` uten `--patch` og uten `--rig` bruker en ferdig klasseromsrigg. WebSocket får `rig/0.1` ved siden av `timeline/0.1` og `preview/0.1`. At et helt annet program, for eksempel Blender, åpner fila, er ikke kjørt og står som `[?]` i veikartet. Fysisk pan/tilt-hastighet er fortsatt uten standardtall.
+
+## ADR-033: UI-språk engelsk som standard, norsk med svelte-i18n
+- **Kontekst:** SPEC lot UI-språket stå åpent. Skallet var engelsk. Fase 5 skal kunne vises på norsk uten å finne opp et eget tekstsystem.
+- **Beslutning:** Tatt 2026-12-03. Tekstene ligger i `en` og `nb`. Biblioteket er `svelte-i18n` 4.0.1 (MIT, `license`-feltet i pakken). Standard er engelsk. Norsk bokmål velges under Innstillinger og huskes i `localStorage`. Mangler en nøkkel, vises den engelske teksten.
+- **Begrunnelse:** `svelte-i18n` er lite, MIT og brukes med Svelte-stores, som Svelte 5 fortsatt støtter. To språkfiler er nok. Flere språk kan legges til som en ny fil.
+- **Konsekvenser:** Synlige strenger i skallet går gjennom katalogene. Motorens feiltekster er fortsatt engelsk. Valget lukker det åpne punktet om UI-språk.
+
 ## Åpne beslutninger (ikke tatt)
 - Om toneartsmetoden i ADR-018 skal byttes ut.
-- Pan/tilt-hastighet og dimmer-slew som standardtall (porten finnes, standard er usatt).
+- Pan/tilt-hastighet og dimmer-slew som standardtall (porten finnes, standard er usatt). Simulatorens pan/tilt er tegnekonvensjonen i ADR-032, ikke et lampemål.
 - Om instant black også skal kunne låses med vilje.
 - Maskinvare: hvilke lamper/DMX-grensesnitt Ingve har; GPU.
 - Terskel for hvor stor andel drops og build-ups som er "godt nok" (veikartet, etter første måling på ekte låter).
 - Engangstoken for localhost-API-et.
-- UI-språk. Skallet er fortsatt engelsk.
-- Om OFL-korpuset skal pakkes med programmet. Lisensen er MIT (ADR-027).
+- Om OFL-korpuset skal pakkes med programmet. Lisensen er MIT (ADR-027). Noen små egenproduserte profiler følger med (ADR-032).
+- Om en MVR fra Nordlys åpnes rent i Blender eller et annet helt program. `pymvr` leser den (ADR-032).
+- Om 8 %-taket og lengdene i ADR-031 skal endres etter lyttetest.
 

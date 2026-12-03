@@ -107,3 +107,5 @@ UDP, standard `127.0.0.1:9000`. Adressen er `/timeline/<type>`.
 | `/timeline/status` | `version`, `transport`, `position_ms` |
 
 `drop_in` beholder utkastets rekkefølge `bars`, `at_ms`, og legger til `t_ms` og `confidence`.
+
+Samme WebSocket bærer også `preview/0.1` (DMX etter sikkerhetsporten) og `rig/0.1` (rom, lamper, bibliotek og advarsler). De er ikke tidslinjehendelser og går ikke ut som OSC.

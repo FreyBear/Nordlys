@@ -1,6 +1,7 @@
 """SQLite patch: address, universe, fixture type and role.
 
-The file is separate from the analysis library. Phase 3 has no 3D positions.
+The file is separate from the analysis library. Positions live on the MVR rig,
+not in this database.
 """
 
 from __future__ import annotations

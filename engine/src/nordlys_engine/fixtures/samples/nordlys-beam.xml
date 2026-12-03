@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GDTF DataVersion="1.2">
+  <FixtureType Manufacturer="Nordlys" Name="Nordlys Beam" ShortName="Beam" LongName="Nordlys Beam"
+    Description="Original Nordlys example, not a manufacturer GDTF" FixtureTypeID="nordlys-beam">
+    <AttributeDefinitions>
+      <Attributes>
+        <Attribute Name="Dimmer"/>
+        <Attribute Name="ColorAdd_R"/>
+        <Attribute Name="ColorAdd_G"/>
+        <Attribute Name="ColorAdd_B"/>
+        <Attribute Name="Shutter1"/>
+        <Attribute Name="Pan"/>
+        <Attribute Name="Tilt"/>
+        <Attribute Name="Zoom"/>
+      </Attributes>
+    </AttributeDefinitions>
+    <Geometries><Geometry Name="Base"/></Geometries>
+    <DMXModes>
+      <DMXMode Name="8ch" Geometry="Base">
+        <DMXChannels>
+          <DMXChannel DMXBreak="1" Offset="1" Geometry="Base">
+            <LogicalChannel Attribute="Dimmer">
+              <ChannelFunction Name="Dimmer" Attribute="Dimmer" DMXFrom="0/1" PhysicalFrom="0" PhysicalTo="1"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="2" Geometry="Base">
+            <LogicalChannel Attribute="ColorAdd_R">
+              <ChannelFunction Name="Red" Attribute="ColorAdd_R" DMXFrom="0/1" PhysicalFrom="0" PhysicalTo="1"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="3" Geometry="Base">
+            <LogicalChannel Attribute="ColorAdd_G">
+              <ChannelFunction Name="Green" Attribute="ColorAdd_G" DMXFrom="0/1" PhysicalFrom="0" PhysicalTo="1"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="4" Geometry="Base">
+            <LogicalChannel Attribute="ColorAdd_B">
+              <ChannelFunction Name="Blue" Attribute="ColorAdd_B" DMXFrom="0/1" PhysicalFrom="0" PhysicalTo="1"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="5" Geometry="Base">
+            <LogicalChannel Attribute="Shutter1">
+              <ChannelFunction Name="Shutter" Attribute="Shutter1" DMXFrom="0/1">
+                <ChannelSet Name="Closed" DMXFrom="0/1" PhysicalFrom="0" PhysicalTo="0"/>
+                <ChannelSet Name="Strobe" DMXFrom="10/1" PhysicalFrom="1" PhysicalTo="20"/>
+                <ChannelSet Name="Open" DMXFrom="250/1" PhysicalFrom="0" PhysicalTo="0"/>
+              </ChannelFunction>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="6" Geometry="Base">
+            <LogicalChannel Attribute="Pan">
+              <ChannelFunction Name="Pan" Attribute="Pan" DMXFrom="0/1" PhysicalFrom="-180" PhysicalTo="180"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="7" Geometry="Base">
+            <LogicalChannel Attribute="Tilt">
+              <ChannelFunction Name="Tilt" Attribute="Tilt" DMXFrom="0/1" PhysicalFrom="-90" PhysicalTo="90"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="8" Geometry="Base">
+            <LogicalChannel Attribute="Zoom">
+              <ChannelFunction Name="Zoom" Attribute="Zoom" DMXFrom="0/1" PhysicalFrom="3" PhysicalTo="30"/>
+            </LogicalChannel>
+          </DMXChannel>
+        </DMXChannels>
+      </DMXMode>
+    </DMXModes>
+  </FixtureType>
+</GDTF>

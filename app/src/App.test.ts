@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.svelte";
+import { setLocale } from "./i18n";
 
 class FakeSocket {
   static readonly OPEN = 1;
@@ -39,6 +40,8 @@ class FakeSocket {
 
 describe("App", () => {
   beforeEach(() => {
+    localStorage.clear();
+    setLocale("en");
     FakeSocket.instances = [];
     vi.stubGlobal("WebSocket", FakeSocket);
   });
@@ -134,5 +137,70 @@ describe("App", () => {
     await tick();
     await fireEvent.click(screen.getByRole("button", { name: "Go to next" }));
     expect(socket.sent).toContain('{"command":"go_next"}');
+  });
+
+  it("switches to Norwegian and lists a placed fixture", async () => {
+    render(App);
+    await tick();
+    const socket = FakeSocket.instances[0];
+    socket.open();
+    await tick();
+    socket.receive({
+      schema: "rig/0.1",
+      type: "snapshot",
+      t_ms: 0,
+      data: {
+        name: "Demo",
+        venue: { name: "Room", width: 10, depth: 6, height: 4, audience_depth: 8 },
+        fixtures: [
+          {
+            id: 1,
+            profile_key: "nordlys/rgb",
+            universe: 1,
+            address: 1,
+            role: "front",
+            role_source: "auto",
+            role_code: "color_front",
+            role_params: { y: 1, at: 2 },
+            role_reason: "front",
+            placement: { x: -2, y: 1, z: 3.2, hanging: true },
+            label: "Front L",
+          },
+        ],
+        library: [
+          {
+            key: "nordlys/rgb",
+            name: "RGB par",
+            manufacturer: "Nordlys",
+            mode: "4ch",
+            source: "builtin",
+            channels: [{ offset: 0, kind: "intensity" }],
+          },
+        ],
+        warnings: [
+          {
+            code: "missing_strobe",
+            severity: "warning",
+            action: "add_strobe",
+            params: {},
+            fixture_ids: [],
+            message: "add a strobe",
+          },
+        ],
+      },
+    });
+    await tick();
+    await fireEvent.click(screen.getByRole("button", { name: "Rig" }));
+    expect(screen.getByText("RGB par")).toBeTruthy();
+    expect(screen.getByText("Front L")).toBeTruthy();
+    expect(screen.getByText(/full effect of drops/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Place" }));
+    expect(socket.sent.at(-1)).toContain('"profile_key":"nordlys/rgb"');
+
+    await fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await fireEvent.change(screen.getByLabelText("Language"), { target: { value: "nb" } });
+    expect(screen.getByRole("heading", { name: "Innstillinger" })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Lys" }));
+    expect(screen.getByRole("button", { name: "Spill" })).toBeTruthy();
   });
 });

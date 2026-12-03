@@ -23,6 +23,7 @@ from nordlys_engine.audio.player import Player, PlayerError
 from nordlys_engine.control.commands import parse_control
 from nordlys_engine.director.show import Show
 from nordlys_engine.dmx.output import TARGET_FRAME_HZ, PreviewFrame
+from nordlys_engine.fixtures.session import RigSession
 from nordlys_engine.timeline.events import Event, make_event
 from nordlys_engine.timeline.from_analysis import AnalysisNotFoundError
 from nordlys_engine.timeline.osc import OscOutput
@@ -72,6 +73,7 @@ async def start_server(
     tick_s: float | None = 0.1,
     show: Show | None = None,
     frame_hz: float | None = None,
+    rig: RigSession | None = None,
 ) -> RunningServer:
     """Bind a WebSocket server. ``port`` 0 asks the OS for a free port."""
     if host != LOCALHOST:
@@ -86,7 +88,7 @@ async def start_server(
     holder: dict[str, Server] = {}
 
     async def run() -> None:
-        async with serve(_handler(player, show), host, port) as server:
+        async with serve(_handler(player, show, rig), host, port) as server:
             holder["server"] = server
             ready.set()
             await server.serve_forever()
@@ -146,7 +148,9 @@ def status_event(player: Player) -> Event:
     )
 
 
-def _handler(player: Player, show: Show | None) -> Callable[[ServerConnection], Awaitable[None]]:
+def _handler(
+    player: Player, show: Show | None, rig: RigSession | None = None
+) -> Callable[[ServerConnection], Awaitable[None]]:
     async def handler(websocket: ServerConnection) -> None:
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[Event] = asyncio.Queue()
@@ -158,10 +162,16 @@ def _handler(player: Player, show: Show | None) -> Callable[[ServerConnection], 
         def on_preview(frame: PreviewFrame) -> None:
             loop.call_soon_threadsafe(queue.put_nowait, _preview_event(frame))
 
+        def on_rig(message: dict[str, object]) -> None:
+            loop.call_soon_threadsafe(queue.put_nowait, message)
+
         unsubscribe = player.bus.subscribe(on_event)
         preview_off: Callable[[], None] | None = None
         if show is not None:
             preview_off = show.preview.subscribe(on_preview)
+        rig_off: Callable[[], None] | None = None
+        if rig is not None:
+            rig_off = rig.subscribe(on_rig)
         sender: asyncio.Task[None] | None = None
         try:
             await websocket.send(_dumps(status_event(player)))
@@ -169,16 +179,20 @@ def _handler(player: Player, show: Show | None) -> Callable[[ServerConnection], 
                 await websocket.send(_dumps(event))
             if show is not None:
                 await websocket.send(_dumps(_control_event(player, show)))
+            if rig is not None:
+                await websocket.send(_dumps(rig.snapshot()))
             sender = asyncio.create_task(_send_queued(websocket, queue))
             async for raw in websocket:
                 text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
-                await _command(websocket, player, show, owner, text)
+                await _command(websocket, player, show, rig, owner, text)
         except ConnectionClosed:
             logger.debug("websocket client disconnected")
         finally:
             unsubscribe()
             if preview_off is not None:
                 preview_off()
+            if rig_off is not None:
+                rig_off()
             if show is not None:
                 show.release_owner(owner)
             if sender is not None:
@@ -202,6 +216,7 @@ async def _command(
     websocket: ServerConnection,
     player: Player,
     show: Show | None,
+    rig: RigSession | None,
     owner: str,
     text: str,
 ) -> None:
@@ -265,6 +280,17 @@ async def _command(
             if error is not None:
                 raise PlayerError(error)
             await websocket.send(_dumps(_control_event(player, show)))
+        elif isinstance(command, str) and command.startswith("rig_"):
+            if rig is None:
+                raise PlayerError("no rig")
+            try:
+                extra = rig.apply(message)
+            except (ValueError, OSError, KeyError) as exc:
+                raise PlayerError(str(exc)) from exc
+            if show is not None and command != "rig_export":
+                show.replace_patch(rig.patched())
+            if extra is not None:
+                await websocket.send(_dumps(extra))
         else:
             raise PlayerError(f"unknown command: {command}")
     except (PlayerError, AnalysisNotFoundError) as exc:
