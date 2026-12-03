@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -19,6 +20,9 @@ from websockets.exceptions import ConnectionClosed
 
 from nordlys_engine import __version__
 from nordlys_engine.audio.player import Player, PlayerError
+from nordlys_engine.control.commands import parse_control
+from nordlys_engine.director.show import Show
+from nordlys_engine.dmx.output import TARGET_FRAME_HZ, PreviewFrame
 from nordlys_engine.timeline.events import Event, make_event
 from nordlys_engine.timeline.from_analysis import AnalysisNotFoundError
 from nordlys_engine.timeline.osc import OscOutput
@@ -37,6 +41,7 @@ class RunningServer:
     _server: Server
     _task: asyncio.Task[None]
     _tick: asyncio.Task[None] | None
+    _frames: asyncio.Task[None] | None
     _unsubscribe: object
 
     async def close(self) -> None:
@@ -49,6 +54,10 @@ class RunningServer:
             self._tick.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._tick
+        if self._frames is not None:
+            self._frames.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._frames
         self._task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await self._task
@@ -61,6 +70,8 @@ async def start_server(
     port: int = 0,
     osc: OscOutput | None = None,
     tick_s: float | None = 0.1,
+    show: Show | None = None,
+    frame_hz: float | None = None,
 ) -> RunningServer:
     """Bind a WebSocket server. ``port`` 0 asks the OS for a free port."""
     if host != LOCALHOST:
@@ -75,7 +86,7 @@ async def start_server(
     holder: dict[str, Server] = {}
 
     async def run() -> None:
-        async with serve(_handler(player), host, port) as server:
+        async with serve(_handler(player, show), host, port) as server:
             holder["server"] = server
             ready.set()
             await server.serve_forever()
@@ -97,12 +108,19 @@ async def start_server(
     tick: asyncio.Task[None] | None = None
     if tick_s is not None:
         tick = asyncio.create_task(_clock_ticks(player, tick_s), name="nordlys-clock-tick")
+    frames: asyncio.Task[None] | None = None
+    if show is not None:
+        rate = TARGET_FRAME_HZ if frame_hz is None else frame_hz
+        if rate <= 0:
+            raise ValueError("frame_hz must be positive")
+        frames = asyncio.create_task(_show_frames(show, player, 1 / rate), name="nordlys-dmx-frame")
     return RunningServer(
         host=host,
         port=bound_port,
         _server=server,
         _task=task,
         _tick=tick,
+        _frames=frames,
         _unsubscribe=unsubscribe,
     )
 
@@ -128,28 +146,41 @@ def status_event(player: Player) -> Event:
     )
 
 
-def _handler(player: Player) -> Callable[[ServerConnection], Awaitable[None]]:
+def _handler(player: Player, show: Show | None) -> Callable[[ServerConnection], Awaitable[None]]:
     async def handler(websocket: ServerConnection) -> None:
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[Event] = asyncio.Queue()
+        owner = f"ws-{id(websocket)}"
 
         def on_event(event: Event) -> None:
             loop.call_soon_threadsafe(queue.put_nowait, event)
 
+        def on_preview(frame: PreviewFrame) -> None:
+            loop.call_soon_threadsafe(queue.put_nowait, _preview_event(frame))
+
         unsubscribe = player.bus.subscribe(on_event)
+        preview_off: Callable[[], None] | None = None
+        if show is not None:
+            preview_off = show.preview.subscribe(on_preview)
         sender: asyncio.Task[None] | None = None
         try:
             await websocket.send(_dumps(status_event(player)))
             for event in player.snapshot():
                 await websocket.send(_dumps(event))
+            if show is not None:
+                await websocket.send(_dumps(_control_event(player, show)))
             sender = asyncio.create_task(_send_queued(websocket, queue))
             async for raw in websocket:
                 text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
-                await _command(websocket, player, text)
+                await _command(websocket, player, show, owner, text)
         except ConnectionClosed:
             logger.debug("websocket client disconnected")
         finally:
             unsubscribe()
+            if preview_off is not None:
+                preview_off()
+            if show is not None:
+                show.release_owner(owner)
             if sender is not None:
                 sender.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -167,7 +198,13 @@ async def _send_queued(websocket: ServerConnection, queue: asyncio.Queue[Event])
         return
 
 
-async def _command(websocket: ServerConnection, player: Player, text: str) -> None:
+async def _command(
+    websocket: ServerConnection,
+    player: Player,
+    show: Show | None,
+    owner: str,
+    text: str,
+) -> None:
     try:
         message = json.loads(text)
     except json.JSONDecodeError:
@@ -192,6 +229,21 @@ async def _command(websocket: ServerConnection, player: Player, text: str) -> No
             if not isinstance(track_id, str) or not track_id:
                 raise PlayerError("track_id must be a string")
             player.load_track(track_id)
+        elif command == "control":
+            if show is None:
+                raise PlayerError("no show is running")
+            try:
+                control = parse_control(message)
+            except ValueError as exc:
+                raise PlayerError(str(exc)) from exc
+            try:
+                error = show.apply_command(control, owner, position_ms=player.position_ms)
+            except ValueError as exc:
+                raise PlayerError(str(exc)) from exc
+            show.render(player.position_ms)
+            if error is not None:
+                raise PlayerError(error)
+            await websocket.send(_dumps(_control_event(player, show)))
         else:
             raise PlayerError(f"unknown command: {command}")
     except (PlayerError, AnalysisNotFoundError) as exc:
@@ -217,3 +269,29 @@ async def _clock_ticks(player: Player, tick_s: float) -> None:
     while True:
         await asyncio.sleep(tick_s)
         player.publish_clock()
+
+
+async def _show_frames(show: Show, player: Player, frame_s: float) -> None:
+    while True:
+        await asyncio.sleep(frame_s)
+        show.render(player.position_ms)
+
+
+def _preview_event(frame: PreviewFrame) -> Event:
+    return {
+        "schema": "preview/0.1",
+        "type": "dmx",
+        "t_ms": frame.t_ms,
+        "universe": frame.universe,
+        "scene": frame.scene,
+        "data": list(frame.data),
+    }
+
+
+def _control_event(player: Player, show: Show) -> Event:
+    return {
+        "schema": "control/0.1",
+        "type": "state",
+        "t_ms": player.position_ms,
+        "data": show.control.snapshot(time.monotonic()),
+    }

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nordlys-engine"
 version = "0.1.0"
-description = "Nordlys smart DMX light show engine. Analysis, timeline and one deck."
+description = "Nordlys smart DMX light show engine. Analysis, timeline, one deck and DMX."
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12"
 classifiers = [
@@ -17,6 +17,10 @@ dependencies = [
   "mutagen>=1.47",
   "python-osc>=1.8",
   "websockets>=13",
+  "sacn>=1.11",
+  "stupidartnet>=1.6",
+  "pygdtf>=1.4",
+  "mido>=1.3",
 ]
 
 [project.optional-dependencies]
@@ -27,6 +31,10 @@ dev = [
   "ruff>=0.9",
   # PNG timeline tests. Also listed in the analysis extra for a real install.
   "matplotlib>=3.8",
+]
+# Optional MIDI input. The default map works without it; tests feed mido messages.
+midi = [
+  "python-rtmidi>=1.5",
 ]
 # Optional playback. CI does not install this; tests use the null backend.
 # miniaudio 1.73 is the version measured in docs/LATENS.md (ADR-023).
@@ -84,5 +92,10 @@ module = [
   "librosa",
   "mutagen",
   "mutagen.*",
+  "sacn",
+  "stupidArtnet",
+  "pygdtf",
+  "mido",
+  "rtmidi",
 ]
 ignore_missing_imports = true

@@ -124,10 +124,38 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 - **Begrunnelse:** Fase 1 eier lageret. Tidslinjen skal publisere det som faktisk ble analysert, ikke en antatt tabell.
 - **Konsekvenser:** Utkastet med egne beat-rader er trukket. `track_id` på hendelsen er `isrc:<kode>` når ISRC finnes, ellers `hash:<sha256>`. 16 takter er et startvalg, ikke en tunet verdi.
 
+## ADR-025: Strobe-tak 10 Hz, følsom innstilling 3 Hz
+- **Kontekst:** SPEC M2.4 og veikartet krevde en strobe-grense av hensyn til fotosensitiv epilepsi. Rapportene nevnte ca. 3 Hz. Tallet var åpent.
+- **Beslutning:** Tatt 2026-12-03 av Ingve for fase 3. Standard maks er 10 blink i sekundet. Innstillingen kan senkes, og 3 Hz er verdien for et følsomt publikum. Grensen kan ikke settes over 10. Den håndheves i sikkerhetsporten på vei ut til DMX, for scener, DJ-knapper og lampeprofiler, også når en lampe uten strobe-kanal blinker med dimmeren.
+- **Begrunnelse:** Showet skal kunne strobe, og det skal finnes en lavere grense for følsomt publikum. Én port gjør at ingen scene, knapp eller profil kan gå utenom.
+- **Konsekvenser:** `ShowSafety` starter på 10 Hz. UI-et har valget 10 Hz / 3 Hz. Intensitetstak og pan/tilt-grenser håndheves i samme port. Pan/tilt-hastighet og dimmer-slew håndheves når de er satt per lampe. Standard er usatt, fordi Ingve ikke har valgt et tall, og et dimmer-slew ville ellers kvele fallback-blinket. Røyk har startverdiene 5 sekunder på og 20 sekunder nedkjøling. De er konfigurerbare og ikke et målt krav for en bestemt maskin. Failsafe når motoren dør, er fortsatt åpen.
+
+## ADR-026: DMX-bibliotek, null og forhåndsvisning
+- **Kontekst:** Arkitekturen foreslo biblioteket `sacn` og en egen Art-Net-implementasjon. Ingve vil bruke etablerte åpne biblioteker der de finnes, med lisens som tåler GPL-3.0 og hjul for Windows, macOS og Linux.
+- **Beslutning:** Tatt 2026-12-03. sACN (E1.31) sendes med `sacn` 1.11.0 (MIT). Art-Net sendes med `stupidartnet` 1.6.0 (MIT). `NullOutput` og `PreviewOutput` er små og egne: det finnes ikke et bibliotek som er Nordlys sin forhåndsvisning. Forhåndsvisningen er JSON med skjema `preview/0.1` på motorens WebSocket, og den er kopien som har passert sikkerhetsporten. Standard utgang er null. sACN og Art-Net er opt-in. Standard adresse er unicast `127.0.0.1`, og sACN-multicast er av. Art-Net-univers i patchen er 1–256. sACN-univers er 1–63999. Sendetakten i `--serve` er 40 Hz. Det er SPEC-målet, ikke en målt takt.
+- **Begrunnelse:** Begge bibliotekene er ren Python. `pyartnet` er også GPL-3, men det er et fade-rammeverk, og Nordlys lager rammene selv. En default som multicaster, kan treffe ekte lamper på nettverket.
+- **Konsekvenser:** Motorens vanlige avhengigheter inkluderer `sacn` og `stupidartnet`. Automatiske tester sender bare til `127.0.0.1` eller til `NullOutput`/`PreviewOutput`. USB-DMX er fortsatt senere.
+
+## ADR-027: OFL-JSON, pygdtf og patch i egen SQLite
+- **Kontekst:** Fase 3 skal lese lamper fra Open Fixture Library og GDTF, og lagre en manuell patch uten 3D.
+- **Beslutning:** Tatt 2026-12-03. GDTF leses med `pygdtf` 1.4.5 (MIT, Open Stage). OFL leses som JSON av Nordlys. PyPI hadde 2026-12-03 ikke et vedlikeholdt Python-bibliotek for OFL-skjemaet. Ukjente kanaltyper hoppes over med en advarsel. 16-bit fine-kanaler hoppes over i fase 3. Patchen (adresse, univers, lampetype, rolle) ligger i `patch.sqlite` fra `platformdirs`, ikke i analysefila. OFL-korpuset følger ikke med. LICENSE-filen i OFL-repoet er MIT, sjekket 2026-12-03.
+- **Begrunnelse:** `pygdtf` brukes av BlenderDMX og leser `description.xml`. Å skrive den parseren selv ville duplisere et MIT-bibliotek. OFL-delen vi trenger, er en liten delmengde av ett JSON-dokument. Egen SQLite-fil lar analyseskjemaet fra ADR-017 være i fred.
+- **Konsekvenser:** `pygdtf` er en vanlig avhengighet. Showet kan kjøre med de innebygde Nordlys-profilene uten nedlasting. Om OFL-korpuset skal pakkes med programmet, er fortsatt åpent (størrelse, ikke lisens). MVR er fase 5.
+
+## ADR-028: Momentary black, MIDI med mido, web-remote med PIN
+- **Kontekst:** Alle 12 DJ-kontrollene skal finnes i UI-et, på en webside og via MIDI. Veikartet sier at black, punch og blitz ikke kan bli stående på. ADR-008 og SPEC-tabellen beskrev instant black som en toggle med tydelig tilbakemelding.
+- **Beslutning:** Tatt 2026-12-03. Punch, blitz, black og build-up er momentary. De er på bare mens klienten fornyer dem, med maks ett sekund per melding, og de slippes når WebSocket-en lukkes. Hold og huslys er moduser og blir stående til de slås av. MIDI tolkes med `mido` 1.3.3 (MIT). Åpning av en fysisk port ligger i `nordlys_engine.platform.midi` og krever valgfritt ekstra `midi` (`python-rtmidi`, MIT). Web-remoten er én port med HTML-side og WebSocket, PIN-beskyttet, av til `--remote-pin` er satt, og bundet til `127.0.0.1` med mindre noe annet er bedt om. Ingen FastAPI. UI-språket er fortsatt engelsk.
+- **Begrunnelse:** En tapt nettbrett-forbindelse skal ikke etterlate blackout, blitz eller punch. `mido` kan lese meldinger uten maskinvare, så CI ikke trenger et MIDI-grensesnitt. Motor-API-et forblir på localhost (ADR-022). Remoten er den som kan nå et nettbrett, og bare når PIN er satt.
+- **Konsekvenser:** SPEC-raden for instant black er momentary, med tydelig merking mens den holdes. En låsbar blackout kan legges til senere hvis Ingve vil ha den. Engangstoken for localhost-API-et er fortsatt åpen.
+
 ## Åpne beslutninger (ikke tatt)
 - Om toneartsmetoden i ADR-018 skal byttes ut.
-- Strobe-grense (verdi) og failsafe-oppførsel.
+- Failsafe når motoren dør.
+- Pan/tilt-hastighet og dimmer-slew som standardtall (porten finnes, standard er usatt).
+- Om instant black også skal kunne låses med vilje.
 - Maskinvare: hvilke lamper/DMX-grensesnitt Ingve har; GPU.
 - Terskel for hvor stor andel drops og build-ups som er "godt nok" (veikartet, etter første måling på ekte låter).
 - Engangstoken for localhost-API-et.
 - UI-språk. Skallet er fortsatt engelsk.
+- Om OFL-korpuset skal pakkes med programmet. Lisensen er MIT (ADR-027).
+

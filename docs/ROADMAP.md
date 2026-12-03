@@ -34,6 +34,8 @@ Sist oppdatert: 3. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 - DJ-knapper (alle 12) i UI, web-remote og MIDI-mapping (minst grunnfunksjon).
 **Akseptkriterier:** show kjører mot ekte lamper eller simulator; strobe aldri over grensen (automatisk test); black/punch/blitz kan ikke bli stående på; scener fungerer på rigger med ulike evner (fallbacks testet); drop gir planlagt build-up og smell.
 
+**Status 3. desember 2026:** sACN, Art-Net, `NullOutput` og `PreviewOutput` er med. Sikkerhetsporten har strobe-tak 10 Hz og følsom innstilling 3 Hz. OFL-JSON og GDTF kan leses. Patchen ligger i SQLite. Ti scener pluss build-up, blackout og drop-smell. Regissøren bytter på fraser, planlegger build-up og smell mot `drop_in`, og unngår nylig brukte scener. Alle 12 DJ-kontrollene finnes i Svelte-UI, på web-remoten og i et MIDI-kart. Black, punch og blitz er momentary. 3D og ekte lamper er ikke kjørt; showet går mot forhåndsvisningen. Se [LYS.md](LYS.md).
+
 ## Fase 4: Overganger og neste-låt-nivåer
 **Mål:** profesjonell automiks.
 - To+ dekk, time-stretch, EQ; overgangstyper: beatmatchet crossfade, EQ/bass-swap, echo-out, cut on drop.
