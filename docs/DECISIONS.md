@@ -70,9 +70,46 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 - **Begrunnelse:** Svelte er lett, raskt og enkelt å lære, også for studenter. Det fungerer godt med Tauri og Three.js.
 - **Konsekvenser:** `app/` er et Svelte 5 + Vite-prosjekt. UI-rammeverk er ikke lenger et åpent spørsmål. Ingen WebSocket mot motoren i fase 0. Bundle-id er fortsatt `app.nordlys.desktop` inntil eieren velger en ekte. CI kjører Vitest, `svelte-check` og `tauri build --no-bundle`, ikke installasjonspakker (fase 6) og ikke PyInstaller-sidecar.
 
+## ADR-016: Analysestakk i fase 1, CPU som standard
+- **Kontekst:** Fase 1 skal finne slag, energi og drops offline. CI skal fortsette å være lett (uten torch). madmom-modeller og diffq er ikke-kommersielle (ADR-009).
+- **Beslutning:** Tatt 2026-12-03. `numpy` og `mutagen` installeres alltid. Ekstra `analysis` er `torch`, `beat-this`, `demucs`, `librosa` og `matplotlib` (matplotlib ligger også i `dev`, så CI kan skrive PNG). Standard enhet er CPU. `--device auto` velger CUDA, deretter Apple MPS, ellers CPU. Beat This! bruker checkpoint `final0` med `dbn=False`. Demucs kjører bare med `--stems`, modellen er `htdemucs`, `shifts=0`. Kvantiserte Demucs-modeller brukes ikke. Librosa lager spektrogrammet når den er installert; ellers brukes en NumPy-STFT med samme FFT-størrelse og hopp. Uten Beat This! kommer slag fra autokorrelasjon.
+- **Begrunnelse:** Drop-reglene skal kunne testes i CI uten nedlasting. Beat This! sin DBN-postprosess importerer madmom. diffq (CC BY-NC 4.0) følger bare kvantiserte Demucs-sjekkpunkter. CPU gir samme resultat hver gang; GPU kan avvike litt.
+- **Konsekvenser:** `pip install -e "./engine[dev]"` installerer ikke torch, demucs, beat-this eller librosa. Ekte musikk trenger analysetillegget. Et tørrkjør av pip på Linux 2026-12-03 løste torch 2.15, demucs 4.1.0, beat-this 1.1.0 og librosa 1.0.1 sammen. Pakkene ble ikke installert og ikke kjørt. Intel macOS er ikke sjekket: der krever demucs `numpy<2`, mens librosa 1.0.1 krever `numpy>=2.1`. Første kjøring laster ned Beat This!-vekter (og Demucs-vekter hvis `--stems`). Etter det kan analysen kjøre uten nett. Avspillingsbackend er fortsatt ikke valgt.
+
+## ADR-017: Analyse lagres på fil-hash, med ISRC som indeks
+- **Kontekst:** SPEC M3.3 sa at nøkkelen er ISRC hvis den finnes, ellers filhash. Lagringsformatet for slag og energi var åpent (BLOB eller ikke).
+- **Beslutning:** Tatt 2026-12-03. Primærnøkkelen er SHA-256 av filbytene, tagger inkludert. ISRC lagres og indekseres når taggen er en gyldig ISRC, men to filer med samme ISRC og ulik hash er to rader. Slag, downbeats og energikurver lagres som JSON-tekst i SQLite. Skjemaversjon ligger i `schema_meta`. Analyseversjonen er `phase1-1`. Filen er `library.sqlite` fra `platformdirs`. En mappejobb hopper over en hash som allerede har gjeldende versjon.
+- **Begrunnelse:** En ny master med samme ISRC skal ikke arve analysen til en annen fil. Hash av dekodet PCM avhenger av dekoderen. JSON er lite nok for én låt og kan leses uten et binærformat. Samme bytes og samme versjon gir samme musikalske felt.
+- **Konsekvenser:** SPEC M3.3 er oppdatert. Å flytte en fil oppdaterer stien, ikke analysen. Å endre tagger endrer hashen, så fila analyseres på nytt.
+
+## ADR-018: Foreløpig toneart med Krumhansl–Kessler
+- **Kontekst:** SPEC ber om toneart og Camelot. Essentia er utelukket. Spørsmålet var åpent.
+- **Beslutning:** Tatt 2026-12-03, som fase 1-metode, ikke som endelig valg. Kroma fra lokale topper i spektrogrammet korreleres med Krumhansl–Kessler-profilene (dur og moll). Resultatet får en Camelot-kode med kryss-navn (F# dur er 2B). Svak korrelasjon gir ingen toneart.
+- **Begrunnelse:** Metoden er liten, deterministisk og uten modellnedlasting. Den kan testes på syntetiske akkorder.
+- **Konsekvenser:** Nøyaktighet på ekte musikk er ikke målt. En bedre metode kan erstatte denne uten å endre SQLite-nøklene. Essentia er fortsatt ute.
+
+## ADR-019: Drop, build-up og breakdown er en heuristikk
+- **Kontekst:** Ingen av modellene merker "drop". Fase 1 skal likevel levere build-up, drop og breakdown.
+- **Beslutning:** Tatt 2026-12-03. Reglene står i `nordlys_engine.analysis.structure`. Et drop er et hopp i lavbånd (20–150 Hz) og totalenergi som holder seg, og som kommer etter stigende høybånd, stigende onset-tetthet, stigende spektralsentroid, eller et strekk der bassen har vært borte. Build-up er den stigningen, og starter der den siste av høybånd og onset-tetthet forlater bunnen, slik at et stille breakdown foran ikke spises. Breakdown er et strekk midt i låta med lav bass og lav onset-tetthet, roligere enn resten. Fraser er 8 takter, eller 16 når takt-energien gjentar seg tydeligere på 16. Vers og refreng merkes ikke. Poengene er ikke kalibrerte sannsynligheter.
+- **Begrunnelse:** Det er det som kan sjekkes på syntetisk lyd (klikk på kjent BPM, filtersveip og energihopp) uten å laste ned musikk eller modeller. Demucs er ikke nødvendig for regelen.
+- **Konsekvenser:** Et drop uten hopp i bassen blir ikke funnet. Terskelen for "godt nok" er ikke avtalt (veikartet). Analyseversjonen må økes når regelen endres.
+
+## ADR-020: Tagger leses med mutagen
+- **Kontekst:** Arkitekturen hadde `mutagen` merket `[?]`. ISRC må leses fra filtagger.
+- **Beslutning:** Tatt 2026-12-03. Tagger leses med mutagen. ISRC normaliseres til 12 tegn. Ugyldig eller manglende ISRC lagres som tom.
+- **Begrunnelse:** mutagen leser ID3, Vorbis og MP4, er ren Python, og er GPL-2.0-or-later, som er forenlig med GPL-3.0-or-later.
+- **Konsekvenser:** `mutagen` er en vanlig avhengighet, ikke en del av analysetillegget. Én uleselig tagg stopper ikke en mappe.
+
+## ADR-021: Dekoding til analyse, ikke valg av lydbackend
+- **Kontekst:** Analyse må lese WAV, og Ingves mappe vil ha flere formater. Valget mellom miniaudio og sounddevice gjelder avspilling og er fortsatt åpent.
+- **Beslutning:** Tatt 2026-12-03. PCM WAV (8, 16, 24 og 32 bit heltall) leses med `wave` i standardbiblioteket. Andre formater leses med librosa fra analysetillegget. MP3 og M4A kan i tillegg trenge ffmpeg. Dette gjelder bare analyse.
+- **Begrunnelse:** CI kan lese WAV uten et innebygd kodekbibliotek. librosa følger med når Beat This! likevel skal installeres.
+- **Konsekvenser:** Uten analysetillegget kan bare PCM WAV analyseres, og da med autokorrelasjon, ikke Beat This!. Avspillingsbackend er fortsatt et åpent spørsmål.
+
 ## Åpne beslutninger (ikke tatt)
 - Lydbackend: miniaudio vs. sounddevice.
 - API-server-bibliotek (`websockets` eller FastAPI).
-- Tonearts-algoritme uten Essentia.
+- Om toneartsmetoden i ADR-018 skal byttes ut.
 - Strobe-grense (verdi) og failsafe-oppførsel.
 - Maskinvare: hvilke lamper/DMX-grensesnitt Ingve har; GPU.
+- Terskel for hvor stor andel drops og build-ups som er "godt nok" (veikartet, etter første måling på ekte låter).

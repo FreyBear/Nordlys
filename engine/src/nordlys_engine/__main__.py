@@ -1,6 +1,7 @@
-"""Start the engine process.
+"""Start the engine sidecar.
 
-Phase 0 logs the version and exits. It does not open a socket or load models.
+Logs the version and exits. Offline analysis is ``nordlys-analyze``, not this
+process. It does not open a socket or load models.
 """
 
 import logging

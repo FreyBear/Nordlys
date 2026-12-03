@@ -1,6 +1,7 @@
 """Nordlys engine.
 
-Phase 0 skeleton: no analysis, playback, timeline, or DMX behaviour yet.
+Phase 1 analyses audio offline (``nordlys-analyze``). Playback, the timeline
+and DMX are not implemented yet.
 """
 
 from importlib.metadata import PackageNotFoundError, version

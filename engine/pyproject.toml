@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nordlys-engine"
-version = "0.0.0"
-description = "Nordlys smart DMX light show engine (Phase 0 skeleton)."
+version = "0.1.0"
+description = "Nordlys smart DMX light show engine. Phase 1 offline analysis."
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12"
 classifiers = [
@@ -13,6 +13,8 @@ classifiers = [
 ]
 dependencies = [
   "platformdirs>=4.2",
+  "numpy>=1.26",
+  "mutagen>=1.47",
 ]
 
 [project.optional-dependencies]
@@ -20,24 +22,32 @@ dev = [
   "mypy>=1.14",
   "pytest>=8.3",
   "ruff>=0.9",
+  # PNG timeline tests. Also listed in the analysis extra for a real install.
+  "matplotlib>=3.8",
 ]
-# Heavy analysis stack. Phase 0 CI installs only the dev extra, never this one.
-# Torch wheels are platform-specific. Whether demucs and beat-this resolve
-# together is unchecked until Phase 1 (demucs caps torch on Intel macOS only).
+# Heavy analysis stack. Default CI installs only the dev extra, never this one.
+# Do not add the demucs "quantized" extra: it pulls diffq (CC BY-NC).
+# demucs pins torch<2.3 and numpy<2 on Intel macOS only.
 analysis = [
   "torch>=2.1",
   "demucs>=4.1.0",
   "beat-this>=1.1.0",
+  "librosa>=0.10.2",
+  "matplotlib>=3.8",
 ]
 
 [project.scripts]
 nordlys-engine = "nordlys_engine.__main__:main"
+nordlys-analyze = "nordlys_engine.analysis.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+  "heavy: requires the optional analysis extra and may download model weights",
+]
 
 [tool.ruff]
 target-version = "py312"
@@ -56,3 +66,15 @@ disallow_untyped_defs = true
 warn_redundant_casts = true
 warn_unused_ignores = true
 warn_unused_configs = true
+
+# Optional imports. Missing in default CI; checked when a developer installs them.
+[[tool.mypy.overrides]]
+module = [
+  "torch",
+  "demucs.*",
+  "beat_this.*",
+  "librosa",
+  "mutagen",
+  "mutagen.*",
+]
+ignore_missing_imports = true
