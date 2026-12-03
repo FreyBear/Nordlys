@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 
 from pytest import CaptureFixture
-from tests.synthetic import synth_clicks, write_wav
 
 from nordlys_engine.analysis.cli import main
+from tests.synthetic import synth_clicks, write_wav
 
 SAMPLE_RATE = 22050
 

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import numpy as np
-from tests.synthetic import synth_buildup_drop, synth_clicks
 
 from nordlys_engine.analysis.features import extract_features
 from nordlys_engine.analysis.structure import detect_structure
+from tests.synthetic import synth_buildup_drop, synth_clicks
 
 SAMPLE_RATE = 22050
 

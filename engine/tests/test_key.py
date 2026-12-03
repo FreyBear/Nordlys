@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import numpy as np
-from tests.synthetic import synth_chord
 
 from nordlys_engine.analysis.key import MAJOR_PROFILE, detect_key, match_key
+from tests.synthetic import synth_chord
 
 SAMPLE_RATE = 22050
 

@@ -7,11 +7,11 @@ does not install the extra) never reaches the assertions.
 from __future__ import annotations
 
 import pytest
-from tests.synthetic import synth_buildup_drop, synth_clicks
 
 from nordlys_engine.analysis.beats import track_beats
 from nordlys_engine.analysis.features import extract_features
 from nordlys_engine.analysis.structure import detect_structure
+from tests.synthetic import synth_buildup_drop, synth_clicks
 
 pytest.importorskip("numpy")
 

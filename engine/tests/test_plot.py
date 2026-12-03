@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.synthetic import synth_clicks
-
 from nordlys_engine.analysis.pipeline import analyze_samples
 from nordlys_engine.analysis.plot import write_timeline_plot
+from tests.synthetic import synth_clicks
 
 SAMPLE_RATE = 22050
 
