@@ -15,6 +15,8 @@ Sist oppdatert: 3. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 - Testsett på 20–30 låter (lagres utenfor repoet) med manuelt merkede fasitpunkter.
 **Akseptkriterier:** BPM/downbeats stemmer på manuelt kontrollert testsett; andel korrekt detekterte drops og build-ups måles og rapporteres (terskel avtales med Ingve etter første måling `[?]`); analyse gjenopptakbar; resultat reproduserbart.
 
+**Status:** pipelinen, CLI-en, SQLite og PNG-plottet er implementert. CI sjekker BPM og drop på syntetisk lyd, uten modellnedlasting. Et manuelt merket sett på 20–30 låter er ikke målt. Terskelen er fortsatt åpen. Hvordan Ingve kjører det, står i [ANALYSE.md](ANALYSE.md).
+
 ## Fase 2: Hendelsestidslinje + enkel spiller
 **Mål:** kjernen: spiller publiserer framtidshendelser.
 - Skjema `timeline/0.1`, intern buss, OSC + WebSocket ut.
@@ -22,7 +24,7 @@ Sist oppdatert: 3. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 - Monitor-UI som viser hendelser.
 **Akseptkriterier:** `beat`, `bar`, `phrase`, `drop_in`, `energy` publiseres korrekt mot analysen; timing og latens **måles og dokumenteres** (mål i SPEC pkt. 10); dokumentert skjema.
 
-**Status 3. desember 2026:** Skjema `timeline/0.1`, intern buss, OSC, WebSocket, ett dekk (spill/pause/spol) og monitor-UI er implementert. Målingene står i [LATENS.md](LATENS.md). Fase 1-detektoren skriver ennå ikke SQLite. Tidslinjen leser det lageret, og tester og `--demo` bruker et syntetisk rutenett. Lyd mot et fysisk lydkort og lyd-til-lys via DMX er ikke målt.
+**Status 3. desember 2026:** Skjema `timeline/0.1`, intern buss, OSC, WebSocket, ett dekk (spill/pause/spol) og monitor-UI er implementert. Tidslinjen leser fase 1-lageret (`analysis/0.1`). Målingene står i [LATENS.md](LATENS.md). Lyd mot et fysisk lydkort og lyd-til-lys via DMX er ikke målt.
 
 ## Fase 3: DMX-ut, lampemodell, ~10 scener og DJ-knapper
 **Mål:** et første fungerende lysshow.

@@ -19,8 +19,8 @@ from websockets.exceptions import ConnectionClosed
 
 from nordlys_engine import __version__
 from nordlys_engine.audio.player import Player, PlayerError
-from nordlys_engine.library.store import AnalysisNotFoundError
 from nordlys_engine.timeline.events import Event, make_event
+from nordlys_engine.timeline.from_analysis import AnalysisNotFoundError
 from nordlys_engine.timeline.osc import OscOutput
 
 logger = logging.getLogger(__name__)

@@ -26,7 +26,7 @@ CI sjekker grovere grenser, så en travel runner ikke faller på hundredeler: bu
 
 ## miniaudio og sounddevice
 
-Begge ble prøvd 3. desember 2026. Valget er miniaudio (ADR-017).
+Begge ble prøvd 3. desember 2026. Valget er miniaudio (ADR-023).
 
 **miniaudio 1.73** har wheel for Windows, macOS og Linux (cp312: win_amd64, win_arm64, win32, macosx x86_64 og arm64, manylinux). Wheel-en inneholder C-biblioteket. API-et tar `array.array` og trenger ikke NumPy. `Backend.NULL` lot seg måle uten lydkort, og perioden fulgte de forespurte 10 ms. Det ligger under SPEC-målet for lydutgang på 20–30 ms for denne enheten. Et fysisk lydkort kan legge på mer; det er ikke målt her. Uten enhet faller spilleren tilbake til null-backend, så tidslinjen fortsatt går.
 

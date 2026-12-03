@@ -8,15 +8,13 @@ countdown changes.
 
 from __future__ import annotations
 
-import math
-
-from nordlys_engine.library.model import Analysis, bar_duration_ms, phrase_bar, phrase_index
 from nordlys_engine.timeline.events import (
     DEFAULT_HORIZON_BARS,
     MAX_ENERGY_HORIZON,
     Event,
     make_event,
 )
+from nordlys_engine.timeline.model import Analysis, bar_duration_ms
 
 
 class TimelinePublisher:
@@ -81,6 +79,8 @@ class TimelinePublisher:
         end = position_ms + horizon_ms
         events: list[Event] = []
         events.extend(self._beats(analysis, position_ms, end, horizon_ms))
+        events.extend(self._bars(analysis, position_ms, end, horizon_ms))
+        events.extend(self._phrases(analysis, position_ms, end, horizon_ms))
         events.extend(self._sections(analysis, position_ms, end, horizon_ms))
         events.extend(self._drops(analysis, position_ms, horizon_ms))
         events.extend(self._energy(analysis, position_ms, end, horizon_ms))
@@ -111,7 +111,6 @@ class TimelinePublisher:
                 continue
             if beat.time_ms > end:
                 break
-            inside = phrase_bar(beat.bar, analysis.phrase_bars)
             events.append(
                 self._emit(
                     analysis,
@@ -122,37 +121,47 @@ class TimelinePublisher:
                         "bpm": analysis.bpm,
                         "beat_in_bar": beat.beat_in_bar,
                         "bar": beat.bar,
-                        "phrase_bar": inside,
+                        "phrase_bar": beat.phrase_bar,
                     },
                 )
             )
-            if beat.beat_in_bar != 1:
+        return events
+
+    def _bars(self, analysis: Analysis, start: int, end: int, horizon_ms: int) -> list[Event]:
+        events: list[Event] = []
+        for index, time_ms in enumerate(analysis.downbeats_ms, start=1):
+            if time_ms < start or time_ms > end:
                 continue
             events.append(
                 self._emit(
                     analysis,
                     "bar",
-                    beat.time_ms,
+                    time_ms,
                     horizon_ms,
                     {
-                        "bar": beat.bar,
+                        "bar": index,
                         "bpm": analysis.bpm,
                         "beats_per_bar": analysis.beats_per_bar,
                     },
                 )
             )
-            if inside != 1:
+        return events
+
+    def _phrases(self, analysis: Analysis, start: int, end: int, horizon_ms: int) -> list[Event]:
+        events: list[Event] = []
+        for phrase in analysis.phrases:
+            if phrase.time_ms < start or phrase.time_ms > end:
                 continue
             events.append(
                 self._emit(
                     analysis,
                     "phrase",
-                    beat.time_ms,
+                    phrase.time_ms,
                     horizon_ms,
                     {
-                        "phrase": phrase_index(beat.bar, analysis.phrase_bars),
-                        "bar": beat.bar,
-                        "bars": analysis.phrase_bars,
+                        "phrase": phrase.phrase,
+                        "bar": phrase.bar,
+                        "bars": phrase.bars,
                         "bpm": analysis.bpm,
                     },
                 )
@@ -180,7 +189,6 @@ class TimelinePublisher:
         return events
 
     def _drops(self, analysis: Analysis, position_ms: int, horizon_ms: int) -> list[Event]:
-        bar_ms = bar_duration_ms(analysis.bpm, analysis.beats_per_bar)
         events: list[Event] = []
         for section in analysis.sections:
             if section.name != "drop":
@@ -188,10 +196,14 @@ class TimelinePublisher:
             at_ms = section.start_ms
             if at_ms <= position_ms or at_ms > position_ms + horizon_ms:
                 continue
-            bars = math.ceil((at_ms - position_ms) / bar_ms)
+            upcoming = [
+                time_ms for time_ms in analysis.downbeats_ms if position_ms < time_ms <= at_ms
+            ]
+            bars = len(upcoming)
             if bars < 1:
                 continue
-            step_start = max(0, at_ms - bars * bar_ms)
+            started = [time_ms for time_ms in analysis.downbeats_ms if time_ms <= position_ms]
+            step_start = started[-1] if started else 0
             events.append(
                 self._emit(
                     analysis,

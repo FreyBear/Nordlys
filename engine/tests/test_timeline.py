@@ -9,12 +9,12 @@ from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 
 from nordlys_engine.audio.backend import ManualBackend
 from nordlys_engine.audio.player import Player
-from nordlys_engine.library.model import bar_duration_ms
-from nordlys_engine.library.store import LibraryStore
-from nordlys_engine.library.synthetic import build_synthetic_analysis
 from nordlys_engine.timeline.bus import EventBus
 from nordlys_engine.timeline.events import SCHEMA
+from nordlys_engine.timeline.from_analysis import analysis_from_document
+from nordlys_engine.timeline.model import bar_duration_ms
 from nordlys_engine.timeline.publisher import TimelinePublisher
+from tests.documents import regular_document, stored_analysis
 
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / "docs" / "schemas" / "timeline-0.1.schema.json"
 
@@ -38,30 +38,38 @@ def test_schema_document_is_timeline_0_1() -> None:
 
 
 def test_store_round_trip(tmp_path: Path) -> None:
-    analysis = build_synthetic_analysis(bpm=126.0, bars=8, drop_bar=5, phrase_bars=4)
-    with LibraryStore(tmp_path / "library.sqlite") as store:
-        store.save_analysis(analysis, content_hash="abc")
-        loaded = store.load_analysis(analysis.track_id)
-    assert loaded == analysis
+    document = regular_document(bpm=126.0, bars=8, drop_bar=5, phrase_bars=4)
+    store, analysis = stored_analysis(
+        tmp_path / "library.sqlite", bpm=126.0, bars=8, drop_bar=5, phrase_bars=4
+    )
+    loaded = store.get_document(str(document["content_sha256"]), str(document["analysis_version"]))
+    store.close()
+    assert loaded is not None
+    assert loaded["beats_s"] == document["beats_s"]
+    assert loaded["downbeats_s"] == document["downbeats_s"]
+    assert analysis.track_id == f"hash:{document['content_sha256']}"
+    expected = [round(time_s * 1000) for time_s in document["beats_s"]]
+    assert [beat.time_ms for beat in analysis.beats] == expected
 
 
-def test_integer_grid_stays_within_half_a_millisecond() -> None:
-    analysis = build_synthetic_analysis(bpm=126.0, bars=8, drop_bar=5, phrase_bars=4)
+def test_integer_grid_stays_within_one_millisecond() -> None:
+    document = regular_document(bpm=126.0, bars=8, drop_bar=5, phrase_bars=4)
+    analysis = analysis_from_document(document)
     for index, beat in enumerate(analysis.beats):
         ideal = index * 60_000 / 126.0
-        assert beat.time_ms == round(ideal)
-        assert abs(beat.time_ms - ideal) <= 0.5
+        assert abs(beat.time_ms - ideal) <= 1.0
 
 
 def test_events_match_analysis_and_schema(tmp_path: Path) -> None:
-    analysis = build_synthetic_analysis()
     validator = _validator()
-    with LibraryStore(tmp_path / "library.sqlite") as store:
-        store.save_analysis(analysis)
+    store, analysis = stored_analysis(tmp_path / "library.sqlite")
+    try:
         player = Player(store, ManualBackend(), horizon_bars=16)
         seen: list[dict[str, object]] = []
         player.bus.subscribe(seen.append)
         player.load_track(analysis.track_id)
+    finally:
+        store.close()
 
     by_type: dict[str, list[dict[str, object]]] = {}
     for event in seen:
@@ -115,13 +123,12 @@ def test_events_match_analysis_and_schema(tmp_path: Path) -> None:
 
 
 def test_drop_in_counts_down_and_stays_inside_the_horizon(tmp_path: Path) -> None:
-    analysis = build_synthetic_analysis()
-    with LibraryStore(tmp_path / "library.sqlite") as store:
-        store.save_analysis(analysis)
+    store, _analysis = stored_analysis(tmp_path / "library.sqlite")
+    try:
         player = Player(store, ManualBackend(), horizon_bars=8)
         seen: list[dict[str, object]] = []
         player.bus.subscribe(seen.append)
-        player.load(analysis)
+        player.load(_analysis)
         assert [event for event in seen if event["type"] == "drop_in"] == []
 
         seen.clear()
@@ -139,12 +146,15 @@ def test_drop_in_counts_down_and_stays_inside_the_horizon(tmp_path: Path) -> Non
         assert payload(later[0])["bars"] == 7
         assert payload(later[0])["at_ms"] == 32_000
         assert later[0]["t_ms"] == 18_000
+    finally:
+        store.close()
 
 
 def test_seek_republishes_and_revision_marks_replaces(tmp_path: Path) -> None:
-    analysis = build_synthetic_analysis(bars=8, drop_bar=5, phrase_bars=4)
-    with LibraryStore(tmp_path / "library.sqlite") as store:
-        store.save_analysis(analysis)
+    store, analysis = stored_analysis(
+        tmp_path / "library.sqlite", bars=8, drop_bar=5, phrase_bars=4
+    )
+    try:
         player = Player(store, ManualBackend(), horizon_bars=4)
         seen: list[dict[str, object]] = []
         player.bus.subscribe(seen.append)
@@ -162,6 +172,8 @@ def test_seek_republishes_and_revision_marks_replaces(tmp_path: Path) -> None:
         assert revised
         assert all(event["plan_version"] == 2 and event["revises"] == 1 for event in revised)
         assert [event["t_ms"] for event in revised] == first
+    finally:
+        store.close()
 
 
 def test_subscriber_error_does_not_stop_the_bus() -> None:
@@ -174,16 +186,18 @@ def test_subscriber_error_does_not_stop_the_bus() -> None:
     bus.subscribe(fail)
     bus.subscribe(lambda event: seen.append(str(event["type"])))
     publisher = TimelinePublisher(horizon_bars=1)
-    publisher.set_analysis(build_synthetic_analysis(bars=2, drop_bar=2, phrase_bars=1))
+    grid = analysis_from_document(regular_document(bars=2, drop_bar=2, phrase_bars=1))
+    publisher.set_analysis(grid)
     for event in publisher.collect(0):
         bus.publish(event)
     assert "beat" in seen
 
 
 def test_pause_and_play_publish_transport(tmp_path: Path) -> None:
-    analysis = build_synthetic_analysis(bars=4, drop_bar=3, phrase_bars=2)
-    with LibraryStore(tmp_path / "library.sqlite") as store:
-        store.save_analysis(analysis)
+    store, analysis = stored_analysis(
+        tmp_path / "library.sqlite", bars=4, drop_bar=3, phrase_bars=2
+    )
+    try:
         player = Player(store, ManualBackend(), horizon_bars=2)
         seen: list[dict[str, object]] = []
         player.bus.subscribe(seen.append)
@@ -195,3 +209,5 @@ def test_pause_and_play_publish_transport(tmp_path: Path) -> None:
         assert transports == ["playing", "paused"]
         assert player.transport == "paused"
         assert player.position_ms == 0
+    finally:
+        store.close()

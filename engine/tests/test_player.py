@@ -11,14 +11,15 @@ import pytest
 from nordlys_engine.audio.backend import ManualBackend, NullBackend, open_backend
 from nordlys_engine.audio.player import Player, PlayerError
 from nordlys_engine.library.store import LibraryStore
-from nordlys_engine.library.synthetic import build_synthetic_analysis, stereo_clicks
+from nordlys_engine.timeline.from_analysis import analysis_from_document
+from nordlys_engine.timeline.model import Analysis
+from tests.documents import regular_document
 
 
 def test_play_pause_seek_follow_rendered_frames(tmp_path: Path) -> None:
-    analysis = build_synthetic_analysis(bars=4, drop_bar=3, phrase_bars=2)
-    pcm = stereo_clicks(analysis, amplitude=0.5)
+    analysis = analysis_from_document(regular_document(bars=4, drop_bar=3, phrase_bars=2))
+    pcm = _clicks(analysis)
     with LibraryStore(tmp_path / "library.sqlite") as store:
-        store.save_analysis(analysis)
         player = Player(store, ManualBackend(analysis.sample_rate), horizon_bars=2)
         player.load(analysis, pcm)
         assert player.transport == "stopped"
@@ -42,9 +43,10 @@ def test_play_pause_seek_follow_rendered_frames(tmp_path: Path) -> None:
 
 
 def test_clock_reaches_the_end_and_pauses(tmp_path: Path) -> None:
-    analysis = build_synthetic_analysis(bars=1, drop_bar=1, phrase_bars=1, bpm=120.0)
+    analysis = analysis_from_document(
+        regular_document(bars=1, drop_bar=1, phrase_bars=1, bpm=120.0)
+    )
     with LibraryStore(tmp_path / "library.sqlite") as store:
-        store.save_analysis(analysis)
         player = Player(store, ManualBackend(), horizon_bars=1)
         player.load(analysis)
         player.play()
@@ -56,8 +58,8 @@ def test_clock_reaches_the_end_and_pauses(tmp_path: Path) -> None:
 
 
 def test_click_samples_are_audible_only_on_beats() -> None:
-    analysis = build_synthetic_analysis(bars=2, drop_bar=2, phrase_bars=1)
-    pcm = stereo_clicks(analysis)
+    analysis = analysis_from_document(regular_document(bars=2, drop_bar=2, phrase_bars=1))
+    pcm = _clicks(analysis)
     beat_frame = analysis.beats[1].time_ms * analysis.sample_rate // 1000
     assert pcm[beat_frame * 2] > 0.0
     quiet = (beat_frame + analysis.sample_rate // 10) * 2
@@ -72,9 +74,25 @@ def test_open_backend_null_and_manual() -> None:
         open_backend("nope")
 
 
+def _clicks(grid: Analysis) -> array.array[float]:
+    frames = grid.duration_ms * grid.sample_rate // 1000
+    samples: array.array[float] = array.array("f", [0.0] * (frames * 2))
+    click = max(1, int(0.005 * grid.sample_rate))
+    for beat in grid.beats:
+        start = beat.time_ms * grid.sample_rate // 1000
+        for offset in range(click):
+            index = (start + offset) * 2
+            if index + 1 >= len(samples):
+                break
+            value = 0.5 * (1.0 - offset / click)
+            samples[index] = value
+            samples[index + 1] = value
+    return samples
+
+
 def test_auto_backend_plays_when_miniaudio_has_no_device(tmp_path: Path) -> None:
     pytest.importorskip("miniaudio")
-    analysis = build_synthetic_analysis(bars=2, drop_bar=2, phrase_bars=1)
+    analysis = analysis_from_document(regular_document(bars=2, drop_bar=2, phrase_bars=1))
     with LibraryStore(tmp_path / "library.sqlite") as store:
         player = Player(store, open_backend("miniaudio"), horizon_bars=1)
         player.load(analysis)

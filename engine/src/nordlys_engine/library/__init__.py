@@ -1,26 +1,17 @@
 """Local music library.
 
-Phase 2 reads analysis that a later Phase 1 detector will write. The tables
-live in :mod:`nordlys_engine.library.store`. Audio files are never copied
-into the database.
+Indexes nothing by itself. Callers pass a folder to the analysis CLI, which
+stores tags and analysis in SQLite. Audio files stay where the user put them.
 """
 
-from nordlys_engine.library.model import Analysis, BeatMark, EnergyMark, SectionMark
-from nordlys_engine.library.store import (
-    AnalysisNotFoundError,
-    LibraryError,
-    LibraryStore,
-)
-from nordlys_engine.library.synthetic import SYNTHETIC_TRACK_ID, build_synthetic_analysis
+from nordlys_engine.library.hashing import sha256_file
+from nordlys_engine.library.store import LibraryStore, default_library_path
+from nordlys_engine.library.tags import TrackTags, read_tags
 
 __all__ = [
-    "SYNTHETIC_TRACK_ID",
-    "Analysis",
-    "AnalysisNotFoundError",
-    "BeatMark",
-    "EnergyMark",
-    "LibraryError",
     "LibraryStore",
-    "SectionMark",
-    "build_synthetic_analysis",
+    "TrackTags",
+    "default_library_path",
+    "read_tags",
+    "sha256_file",
 ]

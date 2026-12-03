@@ -1,6 +1,6 @@
 # Hendelsestidslinje `timeline/0.1`
 
-Sist oppdatert: 3. desember 2026. Maskinlesbart skjema: [schemas/timeline-0.1.schema.json](schemas/timeline-0.1.schema.json). Valgene er logget i ADR-016 til ADR-019.
+Sist oppdatert: 3. desember 2026. Maskinlesbart skjema: [schemas/timeline-0.1.schema.json](schemas/timeline-0.1.schema.json). Valgene er logget i ADR-022, ADR-023 og ADR-024.
 
 Tidslinjen er limet mellom spilleren og lyset. Motoren leser en ferdig analyse fra SQLite og publiserer hendelser **fremover i tid** på en intern buss. Samme hendelser går ut som JSON over WebSocket og som OSC. Fase 1-detektoren er ikke med i denne leveransen. Lageret er kontrakten den skal skrive til. Tester og `--demo` fyller lageret med et syntetisk rutenett, ikke med opphavsrettsbelagt lyd.
 
@@ -8,7 +8,7 @@ Tidslinjen er limet mellom spilleren og lyset. Motoren leser en ferdig analyse f
 
 `t_ms` er spillerens masterklokke i hele millisekunder. Klokken er dekkets rammeteller: den flytter seg bare når lydbackend ber om flere rammer, slik at lyd og hendelser ikke driver fra hverandre.
 
-Vinduet som publiseres er `[posisjon, posisjon + horizon_ms]`. Standardhorisonten er **16 takter** (ADR-019). `horizon_ms` på hver hendelse er lengden på det vinduet, ikke avstanden frem til hendelsen. `drop_in` er unntaket der konsumenten skal planlegge mot `data.at_ms`: `t_ms` der er klokkeslettet nedtellingssteget gjelder fra.
+Vinduet som publiseres er `[posisjon, posisjon + horizon_ms]`. Standardhorisonten er **16 takter** (ADR-024). `horizon_ms` på hver hendelse er lengden på det vinduet, ikke avstanden frem til hendelsen. `drop_in` er unntaket der konsumenten skal planlegge mot `data.at_ms`: `t_ms` der er klokkeslettet nedtellingssteget gjelder fra. `bars` er antall downbeats fra lageret som fortsatt ligger foran droppet.
 
 `plan_version` starter på 1. `revise` øker den og setter `revises` til forrige versjon, slik at en ny plan kan erstatte den gamle. Spoling publiserer vinduet på nytt med samme versjon.
 
@@ -60,7 +60,7 @@ Eksempel, nedtelling til drop:
 
 ## SQLite
 
-Biblioteket ligger i `nordlys_engine.library`. Skjemaversjon 1 har tabellene `tracks`, `analysis`, `beats`, `sections` og `energy`. Taktslag er rader, ikke en BLOB (ADR-018). Nøkkelen `track_id` er en streng. Ekte analyse skal bruke `isrc:…` eller `hash:…`. Det syntetiske rutenettet bruker `synthetic:grid`.
+Tidslinjen leser fase 1-lageret (ADR-017 og ADR-024). Tabellene er `tracks`, `analyses`, `beats`, `energy`, `sections` og `phrases`. Slag og energikurver ligger som JSON i sekunder (`analysis/0.1`). Tidslinjen regner om til millisekunder. `track_id` på hendelsen er `isrc:<kode>` når analysen har ISRC, ellers `hash:<sha256>`. En tett energikurve (ett hopp per FFT) publiseres på downbeats. En kurve som allerede er omtrent ett punkt per takt sendes som den er lagret.
 
 ## WebSocket
 

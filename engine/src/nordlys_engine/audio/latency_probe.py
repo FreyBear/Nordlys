@@ -225,11 +225,30 @@ def _websocket_once() -> float:
     from nordlys_engine.audio.backend import ManualBackend
     from nordlys_engine.audio.player import Player
     from nordlys_engine.library.store import LibraryStore
-    from nordlys_engine.library.synthetic import build_synthetic_analysis
+    from nordlys_engine.timeline.from_analysis import analysis_from_document
 
     async def run() -> float:
-        analysis = build_synthetic_analysis(bars=4, drop_bar=3, phrase_bars=2)
-        store = LibraryStore(":memory:")
+        import tempfile
+        from pathlib import Path
+
+        analysis = analysis_from_document(
+            {
+                "schema": "analysis/0.1",
+                "analysis_version": "phase1-1",
+                "content_sha256": "probe",
+                "duration_s": 8.0,
+                "sample_rate": 48_000,
+                "channels": 2,
+                "bpm": 120.0,
+                "phrase_bars": 4,
+                "beats_s": [0.0, 0.5, 1.0, 1.5, 2.0],
+                "downbeats_s": [0.0, 2.0],
+                "phrases": [{"start_s": 0.0, "end_s": 8.0, "bar_start": 1, "bars": 4}],
+                "sections": [],
+                "energy": {"times_s": [0.0, 2.0], "energy": [0.2, 0.4]},
+            }
+        )
+        store = LibraryStore(Path(tempfile.mkdtemp()) / "library.sqlite")
         player = Player(store, ManualBackend(), horizon_bars=2)
         player.load(analysis)
         server = await start_server(player, tick_s=None)

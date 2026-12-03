@@ -2,7 +2,7 @@
 
 Phase 2 is one deck with play, pause and seek. The output sits behind
 :class:`~nordlys_engine.audio.backend.AudioBackend`. The measured choice
-is miniaudio (ADR-017); the null backend needs no native library.
+is miniaudio (ADR-023); the null backend needs no native library.
 """
 
 from nordlys_engine.audio.backend import (

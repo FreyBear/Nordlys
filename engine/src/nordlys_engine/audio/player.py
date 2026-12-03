@@ -18,10 +18,11 @@ from nordlys_engine.audio.backend import (
     ManualBackend,
     NullBackend,
 )
-from nordlys_engine.library.model import Analysis
 from nordlys_engine.library.store import LibraryStore
 from nordlys_engine.timeline.bus import EventBus
 from nordlys_engine.timeline.events import Event, make_event
+from nordlys_engine.timeline.from_analysis import analysis_from_document, load_document
+from nordlys_engine.timeline.model import Analysis
 from nordlys_engine.timeline.publisher import TimelinePublisher
 
 logger = logging.getLogger(__name__)
@@ -161,7 +162,7 @@ class Player:
 
     def load_track(self, track_id: str) -> None:
         """Load analysis from the store and play silence of that duration."""
-        self.load(self._store.load_analysis(track_id), None)
+        self.load(analysis_from_document(load_document(self._store, track_id)), None)
 
     def play(self) -> None:
         with self._lock:

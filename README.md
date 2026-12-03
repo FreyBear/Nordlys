@@ -1,6 +1,6 @@
 # Nordlys Smart DMX-lysshow
 
-> Status: **fase 2** (3. desember 2026). Motoren publiserer en hendelsestidslinje fra lagret analyse og spiller ett dekk. Skallet viser transport og hendelser over WebSocket. Detektor, DMX og 3D-planlegger er ikke med ennå.
+> Status: **fase 1 og 2** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og spiller ett dekk. Skallet viser transport og hendelser over WebSocket. DMX og 3D-planlegger er ikke med ennå.
 
 ## Visjon
 
@@ -31,6 +31,7 @@ Spilleren er hjernen: den analyserer musikken og mater lyset. DJ-en har bare noe
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): arkitektur
 - [docs/ROADMAP.md](docs/ROADMAP.md): faser og akseptkriterier
 - [docs/DECISIONS.md](docs/DECISIONS.md): beslutningslogg (ADR)
+- [docs/ANALYSE.md](docs/ANALYSE.md): kjøre analysen på en musikmappe
 - [docs/TIDSLINJE.md](docs/TIDSLINJE.md): skjema `timeline/0.1`
 - [docs/LATENS.md](docs/LATENS.md): målte tider fra fase 2
 - [AGENTS.md](AGENTS.md): instrukser til AI-kodeagenter (engelsk)
@@ -45,7 +46,7 @@ Monitoren og motoren startes hver for seg. I ett terminalvindu, med miljøet akt
 python -m nordlys_engine --serve --demo --backend null
 ```
 
-`--demo` laster et syntetisk rutenett (ingen lydfil). `--backend null` spiller uten lydkort. Deretter, i `app/`:
+`--demo` lager en syntetisk WAV, kjører fase 1-analysen på den og laster resultatet. `--backend null` spiller uten lydkort. Deretter, i `app/`:
 
 ```bash
 npm run dev
@@ -67,7 +68,12 @@ Aktiver miljøet med `source .venv/bin/activate` på Linux og macOS, eller `.ven
 python -m pip install -e "./engine[dev]"
 ```
 
-Ikke installer ekstra `analysis` i CI. Det lister bare de tunge pakkene `torch`, `demucs` og `beat-this`. Ekstra `audio` (`miniaudio`) er valgfritt og brukes ikke i CI. CI spiller gjennom null-backend.
+CI installerer ikke ekstra `analysis` eller `audio`. `analysis` trengs for ekte musikk (Beat This!, librosa, matplotlib, og Demucs hvis du vil ha stems). WAV kan analyseres uten det, med en enklere slagfølger. Slik du kjører det på en mappe, står i [docs/ANALYSE.md](docs/ANALYSE.md). CI spiller gjennom null-backend.
+
+```bash
+python -m pip install -e "./engine[analysis]"
+nordlys-analyze "/sti/til/musikkmappa" --export "$HOME/nordlys-analyse"
+```
 
 Fra katalogen `engine/`, med miljøet aktivt:
 

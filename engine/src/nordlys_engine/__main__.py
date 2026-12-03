@@ -1,7 +1,7 @@
-"""Start the engine process.
+"""Start the engine sidecar.
 
-With no arguments the process logs its version and exits, which is what the
-Phase 0 smoke test runs. ``--serve`` binds the localhost WebSocket.
+With no arguments the process logs its version and exits. Offline analysis
+is ``nordlys-analyze``. ``--serve`` binds the localhost WebSocket.
 """
 
 from __future__ import annotations
@@ -9,15 +9,19 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import tempfile
 from pathlib import Path
 
 from nordlys_engine import __version__
+from nordlys_engine.analysis.constants import ANALYSIS_VERSION
+from nordlys_engine.analysis.demo_audio import write_demo_wav
+from nordlys_engine.analysis.pipeline import analyze_path
 from nordlys_engine.api.server import LOCALHOST, start_server
 from nordlys_engine.audio.backend import open_backend
 from nordlys_engine.audio.player import Player
 from nordlys_engine.library.store import LibraryStore
-from nordlys_engine.library.synthetic import build_synthetic_analysis, stereo_clicks
 from nordlys_engine.timeline.events import DEFAULT_HORIZON_BARS
+from nordlys_engine.timeline.from_analysis import analysis_from_document
 from nordlys_engine.timeline.osc import OscOutput
 
 logger = logging.getLogger(__name__)
@@ -56,14 +60,28 @@ def main(argv: list[str] | None = None) -> None:
 
 
 async def _serve(args: argparse.Namespace) -> None:
-    library: Path | str = args.library if args.library is not None else ":memory:"
+    if args.library is not None:
+        library = args.library
+    else:
+        library = Path(tempfile.mkdtemp()) / "library.sqlite"
     store = LibraryStore(library)
     player = Player(store, open_backend(args.backend), horizon_bars=args.horizon_bars)
     try:
         if args.demo:
-            analysis = build_synthetic_analysis()
-            store.save_analysis(analysis)
-            player.load(analysis, stereo_clicks(analysis))
+            wav_path = library.parent / "demo.wav"
+            write_demo_wav(wav_path)
+            outcome = analyze_path(
+                wav_path,
+                store,
+                feature_backend="numpy",
+                beat_backend="autocorr",
+            )
+            player.load(analysis_from_document(outcome.document))
+            logger.info(
+                "demo track %s version %s",
+                outcome.document["content_sha256"],
+                ANALYSIS_VERSION,
+            )
         elif args.track_id is not None:
             player.load_track(args.track_id)
         osc = None if args.no_osc else OscOutput(args.osc_host, args.osc_port)

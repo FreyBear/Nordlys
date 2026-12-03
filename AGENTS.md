@@ -2,7 +2,7 @@
 
 # AGENTS.md
 
-Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Linux) with a 3D light planner, an adaptive music player with its own audio engine and offline look-ahead analysis, and a light director driven by an event timeline. Status: **Phase 2** timeline, single-deck player, and monitor. No detector, DMX, or 3D planner yet.
+Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Linux) with a 3D light planner, an adaptive music player with its own audio engine and offline look-ahead analysis, and a light director driven by an event timeline. Status: **Phase 1 analysis** (`nordlys-analyze`, SQLite) and **Phase 2** timeline, single-deck player, and monitor. No DMX or 3D planner yet.
 
 ## 1. Read first (in this order)
 1. `docs/SPEC.md`: requirements (items marked `[?]` are open, do not invent answers).
@@ -63,12 +63,13 @@ Project: **Smart DMX light show**: one installable desktop app (Windows/macOS/Li
 - Do not push, force-push or rewrite shared history without the owner's approval.
 
 ## 8. How to run things
-Python commands assume the virtualenv is active. Do not install the `analysis` extra (it lists `torch`, `demucs`, and `beat-this` only; CI does not install it). Do not install the optional `audio` extra in CI; tests use the null backend (ADR-017).
+Python commands assume the virtualenv is active. Default CI installs `./engine[dev]` only. It must not install `torch`, `demucs`, `beat-this`, or `librosa`. Real music needs `pip install -e "./engine[analysis]"` (those packages plus `matplotlib`). WAV still analyses without it, using the autocorrelation beat tracker. See `docs/ANALYSE.md`. Do not install the optional `audio` extra in CI; playback tests use the null backend (ADR-023).
 
 - Set up engine env: `python3.12 -m venv .venv` on Linux/macOS, or `py -3.12 -m venv .venv` on Windows. Activate with `source .venv/bin/activate` (Linux/macOS) or `.venv\Scripts\activate` (Windows cmd). Then, from the repo root: `python -m pip install -e "./engine[dev]"`.
-- Serve the Phase 2 engine (synthetic grid, no sound card): `python -m nordlys_engine --serve --demo --backend null`.
+- Analyse a file or folder: `nordlys-analyze <path>`. CPU by default. `--stems` opts into Demucs. `--device auto` may use CUDA or MPS.
+- Serve the Phase 2 engine (synthetic WAV analysed by the Phase 1 pipeline, no sound card): `python -m nordlys_engine --serve --demo --backend null`.
 - Repeat the latency probe: `cd engine && python -m nordlys_engine.audio.latency_probe`.
-- Run engine tests: `cd engine && pytest`.
+- Run engine tests: `cd engine && pytest`. Tests marked `heavy` skip unless the analysis extra is installed.
 - Lint/format: `cd engine && ruff check .` and `cd engine && ruff format --check .`. Apply with `ruff format .`.
 - Typecheck: `cd engine && mypy` (basic mode, not `--strict`).
 - Run UI dev: `cd app && npm install && npm run tauri dev`. Needs the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) (Rust, and WebKitGTK on Linux).
@@ -79,4 +80,4 @@ Python commands assume the virtualenv is active. Do not install the `analysis` e
 - Build installers: `TODO` (Phase 6).
 
 ## 9. Open items (do not decide silently)
-Key-detection method without Essentia; strobe limit value; failsafe behaviour; hardware (fixtures, DMX interface, GPU); UI language; localhost API token. Audio backend and the WebSocket library are decided (ADR-016, ADR-017). See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.
+Whether the provisional Krumhansl-Kessler key method (ADR-018) should be replaced; strobe limit value; failsafe behaviour; hardware (fixtures, DMX interface, GPU); the Phase 1 detection-quality threshold; UI language; localhost API token. Audio backend and the WebSocket library are decided (ADR-022, ADR-023). See `docs/SPEC.md` section 12 and `docs/DECISIONS.md`.

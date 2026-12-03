@@ -15,10 +15,9 @@ from nordlys_engine import __version__
 from nordlys_engine.api.server import start_server
 from nordlys_engine.audio.backend import ManualBackend
 from nordlys_engine.audio.player import Player
-from nordlys_engine.library.store import LibraryStore
-from nordlys_engine.library.synthetic import build_synthetic_analysis
 from nordlys_engine.timeline.events import make_event
 from nordlys_engine.timeline.osc import OscOutput, osc_message
+from tests.documents import stored_analysis
 
 
 def payload(event: dict[str, object]) -> dict[str, object]:
@@ -73,15 +72,13 @@ def test_osc_drop_in_and_beat_arguments() -> None:
 
 
 def test_websocket_status_snapshot_and_play(tmp_path: Path) -> None:
-    analysis = build_synthetic_analysis(bars=8, drop_bar=5, phrase_bars=4)
-    asyncio.run(_websocket_status(tmp_path, analysis.track_id))
+    asyncio.run(_websocket_status(tmp_path))
 
 
-async def _websocket_status(tmp_path: Path, track_id: str) -> None:
-    analysis = build_synthetic_analysis(bars=8, drop_bar=5, phrase_bars=4)
-    assert analysis.track_id == track_id
-    store = LibraryStore(tmp_path / "library.sqlite")
-    store.save_analysis(analysis)
+async def _websocket_status(tmp_path: Path) -> None:
+    store, analysis = stored_analysis(
+        tmp_path / "library.sqlite", bars=8, drop_bar=5, phrase_bars=4
+    )
     player = Player(store, ManualBackend(), horizon_bars=4)
     player.load(analysis)
     server = await start_server(player, tick_s=None, osc=None)

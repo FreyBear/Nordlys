@@ -70,32 +70,64 @@ Format: kontekst, beslutning, begrunnelse, konsekvenser. Nye beslutninger legges
 - **Begrunnelse:** Svelte er lett, raskt og enkelt å lære, også for studenter. Det fungerer godt med Tauri og Three.js.
 - **Konsekvenser:** `app/` er et Svelte 5 + Vite-prosjekt. UI-rammeverk er ikke lenger et åpent spørsmål. Ingen WebSocket mot motoren i fase 0. Bundle-id er fortsatt `app.nordlys.desktop` inntil eieren velger en ekte. CI kjører Vitest, `svelte-check` og `tauri build --no-bundle`, ikke installasjonspakker (fase 6) og ikke PyInstaller-sidecar.
 
-## ADR-016: WebSocket-biblioteket er websockets
+## ADR-016: Analysestakk i fase 1, CPU som standard
+- **Kontekst:** Fase 1 skal finne slag, energi og drops offline. CI skal fortsette å være lett (uten torch). madmom-modeller og diffq er ikke-kommersielle (ADR-009).
+- **Beslutning:** Tatt 2026-12-03. `numpy` og `mutagen` installeres alltid. Ekstra `analysis` er `torch`, `beat-this`, `demucs`, `librosa` og `matplotlib` (matplotlib ligger også i `dev`, så CI kan skrive PNG). Standard enhet er CPU. `--device auto` velger CUDA, deretter Apple MPS, ellers CPU. Beat This! bruker checkpoint `final0` med `dbn=False`. Demucs kjører bare med `--stems`, modellen er `htdemucs`, `shifts=0`. Kvantiserte Demucs-modeller brukes ikke. Librosa lager spektrogrammet når den er installert; ellers brukes en NumPy-STFT med samme FFT-størrelse og hopp. Uten Beat This! kommer slag fra autokorrelasjon.
+- **Begrunnelse:** Drop-reglene skal kunne testes i CI uten nedlasting. Beat This! sin DBN-postprosess importerer madmom. diffq (CC BY-NC 4.0) følger bare kvantiserte Demucs-sjekkpunkter. CPU gir samme resultat hver gang; GPU kan avvike litt.
+- **Konsekvenser:** `pip install -e "./engine[dev]"` installerer ikke torch, demucs, beat-this eller librosa. Ekte musikk trenger analysetillegget. Et tørrkjør av pip på Linux 2026-12-03 løste torch 2.15, demucs 4.1.0, beat-this 1.1.0 og librosa 1.0.1 sammen. Pakkene ble ikke installert og ikke kjørt. Intel macOS er ikke sjekket: der krever demucs `numpy<2`, mens librosa 1.0.1 krever `numpy>=2.1`. Første kjøring laster ned Beat This!-vekter (og Demucs-vekter hvis `--stems`). Etter det kan analysen kjøre uten nett. Avspillingsbackend er fortsatt ikke valgt.
+
+## ADR-017: Analyse lagres på fil-hash, med ISRC som indeks
+- **Kontekst:** SPEC M3.3 sa at nøkkelen er ISRC hvis den finnes, ellers filhash. Lagringsformatet for slag og energi var åpent (BLOB eller ikke).
+- **Beslutning:** Tatt 2026-12-03. Primærnøkkelen er SHA-256 av filbytene, tagger inkludert. ISRC lagres og indekseres når taggen er en gyldig ISRC, men to filer med samme ISRC og ulik hash er to rader. Slag, downbeats og energikurver lagres som JSON-tekst i SQLite. Skjemaversjon ligger i `schema_meta`. Analyseversjonen er `phase1-1`. Filen er `library.sqlite` fra `platformdirs`. En mappejobb hopper over en hash som allerede har gjeldende versjon.
+- **Begrunnelse:** En ny master med samme ISRC skal ikke arve analysen til en annen fil. Hash av dekodet PCM avhenger av dekoderen. JSON er lite nok for én låt og kan leses uten et binærformat. Samme bytes og samme versjon gir samme musikalske felt.
+- **Konsekvenser:** SPEC M3.3 er oppdatert. Å flytte en fil oppdaterer stien, ikke analysen. Å endre tagger endrer hashen, så fila analyseres på nytt.
+
+## ADR-018: Foreløpig toneart med Krumhansl–Kessler
+- **Kontekst:** SPEC ber om toneart og Camelot. Essentia er utelukket. Spørsmålet var åpent.
+- **Beslutning:** Tatt 2026-12-03, som fase 1-metode, ikke som endelig valg. Kroma fra lokale topper i spektrogrammet korreleres med Krumhansl–Kessler-profilene (dur og moll). Resultatet får en Camelot-kode med kryss-navn (F# dur er 2B). Svak korrelasjon gir ingen toneart.
+- **Begrunnelse:** Metoden er liten, deterministisk og uten modellnedlasting. Den kan testes på syntetiske akkorder.
+- **Konsekvenser:** Nøyaktighet på ekte musikk er ikke målt. En bedre metode kan erstatte denne uten å endre SQLite-nøklene. Essentia er fortsatt ute.
+
+## ADR-019: Drop, build-up og breakdown er en heuristikk
+- **Kontekst:** Ingen av modellene merker "drop". Fase 1 skal likevel levere build-up, drop og breakdown.
+- **Beslutning:** Tatt 2026-12-03. Reglene står i `nordlys_engine.analysis.structure`. Et drop er et hopp i lavbånd (20–150 Hz) og totalenergi som holder seg, og som kommer etter stigende høybånd, stigende onset-tetthet, stigende spektralsentroid, eller et strekk der bassen har vært borte. Build-up er den stigningen, og starter der den siste av høybånd og onset-tetthet forlater bunnen, slik at et stille breakdown foran ikke spises. Breakdown er et strekk midt i låta med lav bass og lav onset-tetthet, roligere enn resten. Fraser er 8 takter, eller 16 når takt-energien gjentar seg tydeligere på 16. Vers og refreng merkes ikke. Poengene er ikke kalibrerte sannsynligheter.
+- **Begrunnelse:** Det er det som kan sjekkes på syntetisk lyd (klikk på kjent BPM, filtersveip og energihopp) uten å laste ned musikk eller modeller. Demucs er ikke nødvendig for regelen.
+- **Konsekvenser:** Et drop uten hopp i bassen blir ikke funnet. Terskelen for "godt nok" er ikke avtalt (veikartet). Analyseversjonen må økes når regelen endres.
+
+## ADR-020: Tagger leses med mutagen
+- **Kontekst:** Arkitekturen hadde `mutagen` merket `[?]`. ISRC må leses fra filtagger.
+- **Beslutning:** Tatt 2026-12-03. Tagger leses med mutagen. ISRC normaliseres til 12 tegn. Ugyldig eller manglende ISRC lagres som tom.
+- **Begrunnelse:** mutagen leser ID3, Vorbis og MP4, er ren Python, og er GPL-2.0-or-later, som er forenlig med GPL-3.0-or-later.
+- **Konsekvenser:** `mutagen` er en vanlig avhengighet, ikke en del av analysetillegget. Én uleselig tagg stopper ikke en mappe.
+
+## ADR-021: Dekoding til analyse, ikke valg av lydbackend
+- **Kontekst:** Analyse må lese WAV, og Ingves mappe vil ha flere formater. Valget mellom miniaudio og sounddevice gjelder avspilling og er fortsatt åpent.
+- **Beslutning:** Tatt 2026-12-03. PCM WAV (8, 16, 24 og 32 bit heltall) leses med `wave` i standardbiblioteket. Andre formater leses med librosa fra analysetillegget. MP3 og M4A kan i tillegg trenge ffmpeg. Dette gjelder bare analyse.
+- **Begrunnelse:** CI kan lese WAV uten et innebygd kodekbibliotek. librosa følger med når Beat This! likevel skal installeres.
+- **Konsekvenser:** Uten analysetillegget kan bare PCM WAV analyseres, og da med autokorrelasjon, ikke Beat This!. Avspillingsbackend er fortsatt et åpent spørsmål.
+
+## ADR-022: WebSocket-biblioteket er websockets
 - **Kontekst:** Arkitekturen lot API-serveren stå åpen mellom `websockets` og FastAPI. Fase 2 skal sende tidslinjen ut, og fase 0 manglet motorstatus over WebSocket. Ingve har sagt at FastAPI ikke skal inn nå, og at den kan legges til senere.
 - **Beslutning:** Motorens API i fase 2 er et localhost-WebSocket servert med `websockets` (målt mot 17.4, BSD-3-Clause). Ingen FastAPI. Tatt 2026-12-03.
-- **Begrunnelse:** Tidslinjen er en strøm av JSON-hendelser, ikke et REST-API. `websockets` er rent Python med wheel for Windows, macOS og Linux, og holder CI fri for et HTTP-rammeverk. Nettbrett-remoten kan senere få HTTP ved siden av, uten å bytte ut tidslinjestrømmen.
+- **Begrunnelse:** Tidslinjen er en strøm av JSON-hendelser, ikke et REST-API. `websockets` er rent Python med wheel for Windows, macOS og Linux. Nettbrett-remoten kan senere få HTTP ved siden av, uten å bytte ut tidslinjestrømmen.
 - **Konsekvenser:** `nordlys_engine.api` starter `websockets`. Serveren binder bare `127.0.0.1`. Engangstoken er fortsatt åpen. FastAPI er ikke utelukket for alltid.
 
-## ADR-017: Lydbackend er miniaudio, med null-utgang i CI
-- **Kontekst:** SPEC ber om valg mellom miniaudio og sounddevice etter en latenstest. Lyd-I/O skal ligge bak `AudioBackend`. CI skal være grønn på tre OS uten lydkort, og tunge eller native avhengigheter skal være valgfrie.
+## ADR-023: Lydbackend er miniaudio, med null-utgang i CI
+- **Kontekst:** SPEC ber om valg mellom miniaudio og sounddevice etter en latenstest. ADR-021 lot avspillingsbackend stå åpen. Lyd-I/O skal ligge bak `AudioBackend`. CI skal være grønn på tre OS uten lydkort.
 - **Beslutning:** Avspilling går gjennom miniaudio når ekstra `audio` er installert. Ellers, og når enheten ikke lar seg åpne, brukes en ren Python-null-backend som klokker i 10 ms-blokker. sounddevice tas ikke inn. Tatt 2026-12-03 etter målingen i `docs/LATENS.md`.
-- **Begrunnelse:** På en Linux-maskin uten lydkort holdt miniaudio 1.73 sin `Backend.NULL` en forespurt 10 ms-periode (median 10,13–10,14 ms over tre kjøringer, 480 rammer ved 48 kHz). Det er under SPEC-målet på 20–30 ms for den enheten. Wheel finnes for Windows, macOS og Linux og bunter C-biblioteket. API-et bruker `array.array` og krever ikke NumPy. sounddevice 0.5.6 feilet uten NumPy, har ingen manylinux-wheel (Linux trenger systemets libportaudio), og hadde ingen klokket enhet å måle mot. En ALSA-null-plugin blokkerer ikke, så callback-intervallet der er ikke utgangslatens.
-- **Konsekvenser:** `pip install -e "./engine[audio]"` legger inn miniaudio. CI installerer det ikke. `--backend null` tvinger null-utgang. `--backend auto` prøver miniaudio og faller tilbake. Lydutgang mot et fysisk lydkort er ikke målt. OS-kallet ligger i `nordlys_engine.platform.miniaudio_output` og velger ikke OS selv; miniaudio gjør det.
+- **Begrunnelse:** På en Linux-maskin uten lydkort holdt miniaudio 1.73 sin `Backend.NULL` en forespurt 10 ms-periode (median 10,13–10,14 ms over tre kjøringer, 480 rammer ved 48 kHz). Det er under SPEC-målet på 20–30 ms for den enheten. Wheel finnes for Windows, macOS og Linux og bunter C-biblioteket. API-et bruker `array.array`. sounddevice 0.5.6 feilet uten NumPy, har ingen manylinux-wheel (Linux trenger systemets libportaudio), og hadde ingen klokket enhet å måle mot.
+- **Konsekvenser:** `pip install -e "./engine[audio]"` legger inn miniaudio. CI installerer det ikke. `--backend null` tvinger null-utgang. `--backend auto` prøver miniaudio og faller tilbake. Lydutgang mot et fysisk lydkort er ikke målt. OS-kallet ligger i `nordlys_engine.platform.miniaudio_output`.
 
-## ADR-018: Analyse lagres som rader i SQLite
-- **Kontekst:** Arkitekturen lot lagringsformatet for taktslag og energi stå åpent, med BLOB som ett forslag. Fase 2 skal bygge tidslinjen fra analysen fase 1 lagrer. Detektoren er ikke skrevet ennå.
-- **Beslutning:** Bibliotekskjema versjon 1 har tabellene `tracks`, `analysis`, `beats`, `sections` og `energy`. Taktslag, seksjoner og energipunkt er rader med heltalls-millisekunder, ikke en komprimert BLOB. Tatt 2026-12-03.
-- **Begrunnelse:** Rader kan leses og testes uten et eget pakkeformat. Et spor på noen minutter er noen tusen rader. BLOB kan vurderes på nytt hvis store arkiv krever det.
-- **Konsekvenser:** Fase 1 skal skrive dette skjemaet. Tidslinjen leser det. Båndkolonnene `low`, `mid` og `high` kan være tomme. `timeline/0.1` sender bare den brede `level`-verdien.
-
-## ADR-019: Tidslinjeskjema timeline/0.1 og 16 takters horisont
-- **Kontekst:** Arkitekturen hadde et utkast. SPEC krever et horisontfelt. Forslaget for horisonten var 16–32 takter, uten valgt verdi. Fase 2 skal publisere `beat`, `bar`, `phrase`, `drop_in`, `section`, `energy` og avspillingstilstand.
-- **Beslutning:** Skjemaet er `timeline/0.1`, med JSON Schema i `docs/schemas/timeline-0.1.schema.json` og forklaring i `docs/TIDSLINJE.md`. Hver hendelse har `horizon_ms`. Standardhorisonten er 16 takter, regnet fra BPM og taktslag per takt, og kan settes med `--horizon-bars`. `section` er seksjonsstart (SPEC-utkastet sa `section_change`). `state` er transport. `status` er motorens hallo på WebSocket. `drop_in` teller ned i hele takter mens droppet ligger i horisonten, med `at_ms` som dropptid. Energien har høyst 32 punkt i `horizon`. Tatt 2026-12-03.
-- **Begrunnelse:** 16 takter er den lave enden av forslaget og er nok til at et lysshow kan se et drop komme, uten å sende hele låta ved hver spoling. Feltnavnene følger utkastet der det var entydig, og SPEC der utkastet manglet horisont og transport.
-- **Konsekvenser:** OSC-adressene er `/timeline/<type>`, med argumentene i `docs/TIDSLINJE.md`. En senere uforenlig endring får et nytt skjemanavn. 16 takter er et startvalg, ikke en tunet verdi.
+## ADR-024: Tidslinjen leser fase 1-lageret
+- **Kontekst:** Fase 2 trenger et skjema for hendelsene, og må lese analysen fase 1 allerede lagrer. Et utkast på tidslinjegrenen foreslo egne tabeller med ett taktslag per rad. Det skjemaet er ikke det fase 1 skriver.
+- **Beslutning:** Tatt 2026-12-03. Tidslinjen leser `LibraryStore.get_document` og tabellene fra ADR-017 (`tracks`, `analyses`, `beats`, `energy`, `sections`, `phrases`). Dokumentet er `analysis/0.1`. Det finnes ikke et andre SQLite-skjema. Hendelsesskjemaet ut mot lys og UI er `timeline/0.1` (JSON Schema i `docs/schemas/timeline-0.1.schema.json`, forklart i `docs/TIDSLINJE.md`). Standardhorisonten er 16 takter. `drop_in` teller downbeats fra lageret frem til droppet. Tett energikurve samples på downbeats; en kurve som allerede er omtrent ett punkt per takt beholdes som den er.
+- **Begrunnelse:** Fase 1 eier lageret. Tidslinjen skal publisere det som faktisk ble analysert, ikke en antatt tabell.
+- **Konsekvenser:** Utkastet med egne beat-rader er trukket. `track_id` på hendelsen er `isrc:<kode>` når ISRC finnes, ellers `hash:<sha256>`. 16 takter er et startvalg, ikke en tunet verdi.
 
 ## Åpne beslutninger (ikke tatt)
-- Tonearts-algoritme uten Essentia.
+- Om toneartsmetoden i ADR-018 skal byttes ut.
 - Strobe-grense (verdi) og failsafe-oppførsel.
 - Maskinvare: hvilke lamper/DMX-grensesnitt Ingve har; GPU.
-- UI-språk. Skallet er fortsatt engelsk, som i fase 0.
+- Terskel for hvor stor andel drops og build-ups som er "godt nok" (veikartet, etter første måling på ekte låter).
+- Engangstoken for localhost-API-et.
+- UI-språk. Skallet er fortsatt engelsk.
