@@ -115,6 +115,57 @@ export function beamsFromRig(
 }
 
 /**
+ * Maximum active smoke output (0..1) across any smoke fixture in the current DMX frames.
+ */
+export function smokeLevel(
+  rig: RigDocument,
+  frames: Readonly<Record<number, readonly number[]>>,
+): number {
+  const profiles = new Map(rig.library.map((profile) => [profile.key, profile]));
+  let maxSmoke = 0;
+  for (const fixture of rig.fixtures) {
+    const profile = profiles.get(fixture.profile_key);
+    const frame = frames[fixture.universe];
+    if (profile === undefined || frame === undefined || frame.length === 0) {
+      continue;
+    }
+    for (const channel of profile.channels) {
+      if (channel.kind !== "smoke") {
+        continue;
+      }
+      const index = fixture.address - 1 + channel.offset;
+      const raw = index >= 0 && index < frame.length ? frame[index] : 0;
+      maxSmoke = Math.max(maxSmoke, raw / 255);
+    }
+  }
+  return maxSmoke;
+}
+
+/**
+ * Intersect a beam ray in MVR metres (Z up, floor at Z = 0) with the dance floor.
+ * Returns null if the beam does not point downward toward the floor.
+ */
+export function floorHit(
+  origin: readonly [number, number, number],
+  direction: readonly [number, number, number],
+  maxDistance = 18,
+): { point: [number, number, number]; distance: number } | null {
+  const [ox, oy, oz] = origin;
+  const [dx, dy, dz] = direction;
+  if (oz <= 0.05 || dz >= -0.05) {
+    return null;
+  }
+  const distance = -oz / dz;
+  if (!Number.isFinite(distance) || distance <= 0 || distance > maxDistance) {
+    return null;
+  }
+  return {
+    point: [ox + dx * distance, oy + dy * distance, 0],
+    distance,
+  };
+}
+
+/**
  * Beams for the picture. A universe with no preview frame yet uses a steady
  * idle look, so the room is visible before the engine connects. Strobing is
  * never part of that idle look. Once a frame arrives, the bytes win.

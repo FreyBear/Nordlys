@@ -14,6 +14,7 @@
     type MonitorState,
     type TimelineEvent,
   } from "./monitor";
+  import { autoOrientPlacement } from "./planner/autoLayout";
   import type { RigDocument } from "./planner/preview";
   import StageView from "./planner/StageView.svelte";
   import { rigUpdate } from "./planner/state";
@@ -121,6 +122,21 @@
     send(levelCommand(next));
   }
 
+  function moveFixture(id: number, x: number, y: number, z: number): void {
+    if (rig === null) {
+      send(rigUpdate(id, { x, y, z }));
+      return;
+    }
+    const fixture = rig.fixtures.find((item) => item.id === id);
+    if (fixture === undefined) {
+      send(rigUpdate(id, { x, y, z }));
+      return;
+    }
+    const kind = rig.library.find((item) => item.key === fixture.profile_key)?.fixture_class ?? "";
+    const orient = autoOrientPlacement(x, y, z, rig.venue, kind);
+    send(rigUpdate(id, { x, y, z, hanging: orient.hanging, rx: orient.rx, ry: orient.ry, rz: orient.rz }));
+  }
+
   function rowKey(event: TimelineEvent): string {
     const bars = event.data.bars;
     const extra = typeof bars === "number" ? String(bars) : "";
@@ -147,16 +163,16 @@
         {frames}
         {selectedId}
         onSelect={(id) => (selectedId = id)}
-        onMove={(id, x, y, z) => send(rigUpdate(id, { x, y, z }))}
+        onMove={moveFixture}
       />
       {#if selected}
         <div class="nudge">
           <strong>{selected.label}</strong>
           <span class="muted">{$_("planner.drag")}</span>
           <div class="xyz">
-            <input aria-label="x" type="number" step="0.1" value={selected.placement.x} onchange={(event) => send(rigUpdate(selected.id, { x: numberFrom(event) }))} />
-            <input aria-label="y" type="number" step="0.1" value={selected.placement.y} onchange={(event) => send(rigUpdate(selected.id, { y: numberFrom(event) }))} />
-            <input aria-label="z" type="number" step="0.1" value={selected.placement.z} onchange={(event) => send(rigUpdate(selected.id, { z: numberFrom(event) }))} />
+            <input aria-label="x" type="number" step="0.1" value={selected.placement.x} onchange={(event) => moveFixture(selected.id, numberFrom(event), selected.placement.y, selected.placement.z)} />
+            <input aria-label="y" type="number" step="0.1" value={selected.placement.y} onchange={(event) => moveFixture(selected.id, selected.placement.x, numberFrom(event), selected.placement.z)} />
+            <input aria-label="z" type="number" step="0.1" value={selected.placement.z} onchange={(event) => moveFixture(selected.id, selected.placement.x, selected.placement.y, numberFrom(event))} />
           </div>
         </div>
       {/if}

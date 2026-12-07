@@ -1,18 +1,21 @@
 /**
- * Three.js room. Fixtures sit in MVR metres. Beams use the decoded DMX state,
- * or a steady idle look when no preview frame has arrived.
- * OrbitControls orbits the room. TransformControls moves the selected fixture.
- * If WebGL is missing the handle reports `supported: false` and draws nothing.
+ * Three.js DJ dance floor & live lighting simulator (ADR-032, ADR-035, ADR-036).
+ *
+ * Fixtures sit freely in MVR metres without forced trusses or stands.
+ * Volumetric beam shaders, floor light pools, glowing lenses and atmospheric
+ * haze react directly to decoded preview/0.1 DMX frames (or a steady idle look
+ * before frames arrive). Strobe animation is always capped at <= 10 Hz.
  */
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import {
+  floorHit,
   mvrToThree,
   presentationBeams,
+  smokeLevel,
   type BeamView,
-  type FixtureView,
   type RigDocument,
 } from "./preview";
 
@@ -34,6 +37,58 @@ export interface StageHandle {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+const BEAM_VERTEX = `
+  varying float vHeight;
+  varying vec3 vNormalDir;
+  varying vec3 vViewDir;
+
+  void main() {
+    vHeight = clamp(position.y, 0.0, 1.0);
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    vNormalDir = normalize(normalMatrix * normal);
+    vViewDir = normalize(-mvPosition.xyz);
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+const BEAM_FRAGMENT = `
+  uniform vec3 uColor;
+  uniform float uIntensity;
+  uniform float uHaze;
+  varying float vHeight;
+  varying vec3 vNormalDir;
+  varying vec3 vViewDir;
+
+  void main() {
+    float axial = pow(1.0 - vHeight, 1.45);
+    float edge = pow(abs(dot(normalize(vNormalDir), normalize(vViewDir))), 1.35);
+    float core = smoothstep(0.0, 0.08, vHeight);
+    float alpha = axial * edge * (0.28 + 0.72 * core) * uIntensity * (0.58 + 0.42 * uHaze);
+    gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.92));
+  }
+`;
+
+const POOL_VERTEX = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const POOL_FRAGMENT = `
+  uniform vec3 uColor;
+  uniform float uIntensity;
+  varying vec2 vUv;
+
+  void main() {
+    vec2 centered = (vUv - 0.5) * 2.0;
+    float r2 = dot(centered, centered);
+    float falloff = exp(-r2 * 4.2) * smoothstep(1.0, 0.35, sqrt(r2));
+    gl_FragColor = vec4(uColor, clamp(falloff * uIntensity * 0.48, 0.0, 0.65));
+  }
+`;
+
 export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): StageHandle {
   if (!webglAvailable()) {
     return idle();
@@ -53,36 +108,55 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
     return idle();
   }
 
-  renderer.setClearColor("#10141c");
+  renderer.setClearColor("#070a10");
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#10141c");
+  scene.background = new THREE.Color("#070a10");
   const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 200);
-  camera.position.set(6.4, 4.8, 6.6);
+  camera.position.set(6.2, 4.6, 7.2);
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 2.1, -1.4);
+  controls.target.set(0, 1.5, -1.6);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI * 0.49;
   controls.minDistance = 2;
   controls.maxDistance = 28;
 
   const room = new THREE.Group();
-  const trusses = new THREE.Group();
+  const guides = new THREE.Group();
   const bodies = new THREE.Group();
+  const pools = new THREE.Group();
   const beams = new THREE.Group();
-  scene.add(room, trusses, bodies, beams);
-  scene.add(new THREE.AmbientLight("#d5dbe8", 0.55));
-  scene.add(new THREE.HemisphereLight("#c9d4ea", "#2a241c", 0.45));
-  const sun = new THREE.DirectionalLight("#fff4e4", 1.1);
-  sun.position.set(4, 8, 6);
-  scene.add(sun);
+  scene.add(room, guides, pools, bodies, beams);
+
+  scene.add(new THREE.AmbientLight("#b9c8e6", 0.42));
+  scene.add(new THREE.HemisphereLight("#b8cdf2", "#141822", 0.38));
+  const keyLight = new THREE.DirectionalLight("#e6f0ff", 0.72);
+  keyLight.position.set(5, 9, 6);
+  scene.add(keyLight);
+
+  // Atmospheric haze disk over the dance floor (boosted when smoke is active).
+  const hazeMaterial = createPoolMaterial(new THREE.Color("#88b7e8"), 0);
+  const hazeMesh = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), hazeMaterial);
+  hazeMesh.rotation.x = -Math.PI / 2;
+  hazeMesh.position.set(0, 0.45, -1.2);
+  hazeMesh.visible = false;
+  scene.add(hazeMesh);
 
   const transform = new TransformControls(camera, canvas);
   transform.setMode("translate");
-  transform.setSize(1.15);
+  transform.setSize(1.05);
   scene.add(transform.getHelper());
+
   let dragging = false;
   let dragMoved = false;
+  let currentHaze = 0.25;
+  let targetHaze = 0.25;
+
+  const bodyById = new Map<number, THREE.Group>();
+  const lensById = new Map<number, THREE.Mesh>();
+  const beamById = new Map<number, THREE.Mesh>();
+  const poolById = new Map<number, THREE.Mesh>();
+
   transform.addEventListener("dragging-changed", (event) => {
     const active = event.value === true;
     if (!active && dragging && dragMoved) {
@@ -99,6 +173,7 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
     }
     controls.enabled = !dragging;
   });
+
   transform.addEventListener("objectChange", () => {
     if (!dragging) {
       return;
@@ -113,17 +188,15 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
     if (beam !== undefined) {
       beam.position.copy(object.position);
     }
+    updateSelectionGuide(object.position);
   });
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let rig: RigDocument | null = null;
   let structureKey = "";
-  let trussKey = "";
   let editable = true;
   let selectedId: number | null = null;
-  const bodyById = new Map<number, THREE.Group>();
-  const beamById = new Map<number, THREE.Mesh>();
   let frame = 0;
   let pointerDown: { x: number; y: number } | null = null;
 
@@ -143,54 +216,66 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
   function rebuildRoom(next: RigDocument): void {
     disposeGroup(room);
     const venue = next.venue;
-    const stage = new THREE.Mesh(
-      new THREE.PlaneGeometry(venue.width, venue.depth),
-      new THREE.MeshStandardMaterial({ color: "#5a4a3a", roughness: 0.9 }),
+    const totalDepth = venue.depth + venue.audience_depth;
+    const centerY = (venue.depth - venue.audience_depth) / 2;
+
+    // Unified dark club dance floor (no theatre proscenium step or forced trusses).
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(venue.width, totalDepth),
+      new THREE.MeshStandardMaterial({ color: "#101622", roughness: 0.78, metalness: 0.14 }),
     );
-    stage.rotation.x = -Math.PI / 2;
-    const stageCenter = mvrToThree(0, venue.depth / 2, 0);
-    stage.position.set(stageCenter[0], 0, stageCenter[2]);
-    const audience = new THREE.Mesh(
-      new THREE.PlaneGeometry(venue.width, venue.audience_depth),
-      new THREE.MeshStandardMaterial({ color: "#1c2433", roughness: 1 }),
+    floor.rotation.x = -Math.PI / 2;
+    const floorAt = mvrToThree(0, centerY, 0);
+    floor.position.set(floorAt[0], 0, floorAt[2]);
+
+    // Subtle highlighted main dance-floor zone in front of the DJ booth.
+    const zoneDepth = Math.max(2.5, venue.depth * 0.72);
+    const danceZone = new THREE.Mesh(
+      new THREE.PlaneGeometry(venue.width * 0.88, zoneDepth),
+      new THREE.MeshStandardMaterial({ color: "#151d2d", roughness: 0.7, metalness: 0.16 }),
     );
-    audience.rotation.x = -Math.PI / 2;
-    const audienceCenter = mvrToThree(0, -venue.audience_depth / 2, 0);
-    audience.position.set(audienceCenter[0], 0, audienceCenter[2]);
-    const lip = new THREE.Mesh(
-      new THREE.BoxGeometry(venue.width, 0.08, 0.12),
-      new THREE.MeshStandardMaterial({ color: "#c4b39a" }),
+    danceZone.rotation.x = -Math.PI / 2;
+    const zoneAt = mvrToThree(0, zoneDepth / 2, 0);
+    danceZone.position.set(zoneAt[0], 0.005, zoneAt[2]);
+
+    // Subtle spatial reference grid on the floor.
+    const grid = new THREE.GridHelper(
+      Math.max(venue.width, totalDepth),
+      16,
+      "#293750",
+      "#182233",
     );
-    lip.position.set(0, 0.04, 0);
-    const wall = new THREE.Mesh(
+    grid.position.set(floorAt[0], 0.008, floorAt[2]);
+
+    // Clean back wall behind the DJ booth.
+    const backWall = new THREE.Mesh(
       new THREE.PlaneGeometry(venue.width, venue.height),
-      new THREE.MeshStandardMaterial({ color: "#232833" }),
+      new THREE.MeshStandardMaterial({ color: "#121824", roughness: 0.92 }),
     );
     const wallAt = mvrToThree(0, venue.depth, venue.height / 2);
-    wall.position.set(wallAt[0], wallAt[1], wallAt[2]);
-    const grid = new THREE.GridHelper(
-      Math.max(venue.width, venue.depth + venue.audience_depth),
-      16,
-      "#44506a",
-      "#2c3548",
+    backWall.position.set(wallAt[0], wallAt[1], wallAt[2]);
+
+    room.add(floor, danceZone, grid, backWall);
+    addDjBooth(room, venue.depth);
+  }
+
+  function updateSelectionGuide(position: THREE.Vector3 | null): void {
+    disposeGroup(guides);
+    if (position === null || position.y <= 0.08) {
+      return;
+    }
+    const points = [new THREE.Vector3(position.x, 0.02, position.z), position.clone()];
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+    const lineMat = new THREE.LineBasicMaterial({ color: "#22d3ee", transparent: true, opacity: 0.55 });
+    const line = new THREE.Line(lineGeo, lineMat);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.14, 0.19, 24),
+      new THREE.MeshBasicMaterial({ color: "#22d3ee", transparent: true, opacity: 0.65, side: THREE.DoubleSide }),
     );
-    grid.position.y = 0.02;
-    room.add(stage, audience, lip, wall, grid);
-  }
-
-  function trussKeyOf(next: RigDocument): string {
-    return next.fixtures
-      .filter((fixture) => fixture.placement.hanging && fixture.placement.z >= 1.5)
-      .map(
-        (fixture) =>
-          `${fixture.id}:${fixture.placement.x.toFixed(2)}:${fixture.placement.y.toFixed(2)}:${fixture.placement.z.toFixed(2)}`,
-      )
-      .join("|");
-  }
-
-  function rebuildTrusses(next: RigDocument): void {
-    disposeGroup(trusses);
-    addTrusses(trusses, next.fixtures);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(position.x, 0.018, position.z);
+    guides.add(line, ring);
   }
 
   function structureOf(next: RigDocument, selected: number | null, canEdit: boolean): string {
@@ -211,15 +296,23 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
   function rebuildFixtures(next: RigDocument, selected: number | null): void {
     disposeGroup(bodies);
     bodyById.clear();
+    lensById.clear();
     const profiles = new Map(next.library.map((item) => [item.key, item.fixture_class]));
     for (const fixture of next.fixtures) {
       const group = new THREE.Group();
       group.userData.fixtureId = fixture.id;
       const kind = profiles.get(fixture.profile_key) ?? "";
-      addBody(group, kind, fixture.id === selected);
-      const label = makeLabel(fixture.label);
-      if (label !== null) {
-        group.add(label);
+      const isSelected = fixture.id === selected;
+      const lens = addBody(group, kind, isSelected, fixture.placement.hanging);
+      if (lens !== null) {
+        lensById.set(fixture.id, lens);
+      }
+      // Keep the scene clean: full label only on the selected fixture.
+      if (isSelected) {
+        const label = makeLabel(fixture.label);
+        if (label !== null) {
+          group.add(label);
+        }
       }
       const at = mvrToThree(fixture.placement.x, fixture.placement.y, fixture.placement.z);
       group.position.set(at[0], at[1], at[2]);
@@ -243,14 +336,17 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
   function attachGizmo(): void {
     if (!editable || selectedId === null) {
       transform.detach();
+      updateSelectionGuide(selectedId !== null ? (bodyById.get(selectedId)?.position ?? null) : null);
       return;
     }
     const group = bodyById.get(selectedId);
     if (group === undefined) {
       transform.detach();
+      updateSelectionGuide(null);
       return;
     }
     transform.attach(group);
+    updateSelectionGuide(group.position);
   }
 
   function updateBeams(nextBeams: readonly BeamView[], profiles: ReadonlyMap<number, string>): void {
@@ -260,50 +356,110 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
       const kind = profiles.get(beam.fixtureId) ?? "";
       let mesh = beamById.get(beam.fixtureId);
       if (mesh === undefined) {
-        mesh = new THREE.Mesh(
-          createBeamGeometry(),
-          new THREE.MeshBasicMaterial({
-            transparent: true,
-            opacity: 0.45,
-            depthWrite: false,
-            side: THREE.FrontSide,
-            blending: THREE.AdditiveBlending,
-          }),
-        );
+        mesh = new THREE.Mesh(createBeamGeometry(), createBeamMaterial());
         beams.add(mesh);
         beamById.set(beam.fixtureId, mesh);
       }
-      const material = mesh.material;
-      if (material instanceof THREE.MeshBasicMaterial) {
-        material.color.setRGB(beam.color[0], beam.color[1], beam.color[2]);
-        material.opacity = beam.intensity <= 0.02 ? 0 : 0.18 + beam.intensity * 0.62;
-      }
-      const shape = beamShape(kind);
-      const length = shape.length * (0.45 + Math.min(beam.intensity, 1) * 0.55);
-      mesh.scale.set(shape.radius, Math.max(length, 0.05), shape.radius);
+
       const direction = mvrToThree(beam.direction[0], beam.direction[1], beam.direction[2]);
       const dir = new THREE.Vector3(direction[0], direction[1], direction[2]);
       if (dir.lengthSq() < 1e-8) {
         dir.set(0, -1, 0);
       }
       dir.normalize();
+
       const draggedObject = dragging ? transform.object : null;
-      if (draggedObject !== null && draggedObject !== undefined && draggedObject.userData.fixtureId === beam.fixtureId) {
+      const isDragged =
+        draggedObject !== null &&
+        draggedObject !== undefined &&
+        draggedObject.userData.fixtureId === beam.fixtureId;
+      const effectiveOriginMvr: [number, number, number] = isDragged
+        ? [draggedObject.position.x, -draggedObject.position.z, draggedObject.position.y]
+        : beam.origin;
+
+      const hit = floorHit(effectiveOriginMvr, beam.direction);
+      const shape = beamShape(kind);
+      const desiredLength = shape.length * (0.55 + Math.min(beam.intensity, 1) * 0.45);
+      const length = hit !== null ? Math.min(desiredLength, hit.distance) : desiredLength;
+      const radiusAtEnd = shape.radius * (length / Math.max(shape.length, 0.1));
+      mesh.scale.set(Math.max(radiusAtEnd, 0.1), Math.max(length, 0.05), Math.max(radiusAtEnd, 0.1));
+
+      if (isDragged) {
         mesh.position.copy(draggedObject.position);
       } else {
         const origin = mvrToThree(beam.origin[0], beam.origin[1], beam.origin[2]);
         mesh.position.set(origin[0], origin[1], origin[2]);
       }
       mesh.quaternion.setFromUnitVectors(UP, dir);
+
+      const lit = beam.intensity > 0.02;
+      const mat = mesh.material;
+      if (mat instanceof THREE.ShaderMaterial) {
+        (mat.uniforms.uColor.value as THREE.Color).setRGB(beam.color[0], beam.color[1], beam.color[2]);
+        mat.uniforms.uIntensity.value = lit ? 0.22 + beam.intensity * 0.78 : 0;
+        mat.uniforms.uHaze.value = currentHaze;
+      }
       mesh.userData.strobeHz = beam.strobeHz;
-      mesh.userData.lit = beam.intensity > 0.02;
+      mesh.userData.lit = lit;
+
+      // Update glowing lens on the fixture housing.
+      const lens = lensById.get(beam.fixtureId);
+      if (lens !== undefined && lens.material instanceof THREE.MeshBasicMaterial) {
+        if (lit) {
+          lens.material.color.setRGB(
+            0.35 + beam.color[0] * 0.65,
+            0.35 + beam.color[1] * 0.65,
+            0.35 + beam.color[2] * 0.65,
+          );
+        } else {
+          lens.material.color.set("#1f2736");
+        }
+        lens.userData.strobeHz = beam.strobeHz;
+        lens.userData.lit = lit;
+      }
+
+      // Floor light pool right where the beam strikes the dance floor.
+      let pool = poolById.get(beam.fixtureId);
+      if (hit !== null && lit) {
+        if (pool === undefined) {
+          pool = new THREE.Mesh(
+            new THREE.PlaneGeometry(2, 2),
+            createPoolMaterial(new THREE.Color(beam.color[0], beam.color[1], beam.color[2]), beam.intensity),
+          );
+          pool.rotation.x = -Math.PI / 2;
+          pools.add(pool);
+          poolById.set(beam.fixtureId, pool);
+        }
+        const hitThree = mvrToThree(hit.point[0], hit.point[1], 0);
+        pool.position.set(hitThree[0], 0.015, hitThree[2]);
+        const poolRadius = Math.max(0.45, radiusAtEnd * 1.45);
+        pool.scale.set(poolRadius, poolRadius, 1);
+        if (pool.material instanceof THREE.ShaderMaterial) {
+          (pool.material.uniforms.uColor.value as THREE.Color).setRGB(beam.color[0], beam.color[1], beam.color[2]);
+          pool.material.uniforms.uIntensity.value = beam.intensity;
+        }
+        pool.userData.strobeHz = beam.strobeHz;
+        pool.userData.lit = true;
+      } else if (pool !== undefined) {
+        pool.visible = false;
+        pool.userData.lit = false;
+      }
     }
+
     for (const [id, mesh] of beamById) {
       if (!seen.has(id)) {
         beams.remove(mesh);
         mesh.geometry.dispose();
         disposeMaterial(mesh.material);
         beamById.delete(id);
+      }
+    }
+    for (const [id, pool] of poolById) {
+      if (!seen.has(id)) {
+        pools.remove(pool);
+        pool.geometry.dispose();
+        disposeMaterial(pool.material);
+        poolById.delete(id);
       }
     }
   }
@@ -353,14 +509,38 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointerup", onPointerUp);
 
+  function strobeVisible(mesh: THREE.Object3D, time: number): boolean {
+    const rawHz = mesh.userData.strobeHz;
+    const hz = typeof rawHz === "number" ? Math.min(Math.max(rawHz, 0), 10) : 0;
+    const lit = mesh.userData.lit === true;
+    return hz > 0 ? lit && Math.sin(time * hz * Math.PI * 2) > 0 : lit;
+  }
+
   function tick(): void {
     frame = requestAnimationFrame(tick);
     const time = performance.now() / 1000;
-    for (const mesh of beamById.values()) {
-      const rawHz = mesh.userData.strobeHz;
-      const hz = typeof rawHz === "number" ? Math.min(Math.max(rawHz, 0), 10) : 0;
-      const lit = mesh.userData.lit === true;
-      mesh.visible = hz > 0 ? lit && Math.sin(time * hz * Math.PI * 2) > 0 : lit;
+    currentHaze += (targetHaze - currentHaze) * 0.08;
+
+    hazeMesh.visible = currentHaze > 0.3;
+    hazeMaterial.uniforms.uIntensity.value = Math.max(0, (currentHaze - 0.25) * 0.55);
+
+    for (const [id, mesh] of beamById) {
+      const visible = strobeVisible(mesh, time);
+      mesh.visible = visible;
+      if (mesh.material instanceof THREE.ShaderMaterial) {
+        mesh.material.uniforms.uHaze.value = currentHaze;
+      }
+      const pool = poolById.get(id);
+      if (pool !== undefined) {
+        pool.visible = visible && pool.userData.lit === true;
+      }
+      const lens = lensById.get(id);
+      if (lens !== undefined) {
+        lens.visible = true;
+        if (lens.material instanceof THREE.MeshBasicMaterial && mesh.userData.strobeHz > 0) {
+          lens.material.opacity = visible ? 1 : 0.2;
+        }
+      }
     }
     controls.update();
     renderer.render(scene, camera);
@@ -377,13 +557,15 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
     selectedId = selected;
     transform.enabled = canEdit;
     if (next === null) {
-      disposeGroup(trusses);
+      disposeGroup(guides);
       disposeGroup(bodies);
+      disposeGroup(pools);
       disposeGroup(beams);
       bodyById.clear();
+      lensById.clear();
       beamById.clear();
+      poolById.clear();
       structureKey = "";
-      trussKey = "";
       transform.detach();
       return;
     }
@@ -395,12 +577,9 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
     } else {
       syncPositions(next);
     }
-    const nextTrussKey = trussKeyOf(next);
-    if (!dragging && nextTrussKey !== trussKey) {
-      trussKey = nextTrussKey;
-      rebuildTrusses(next);
-    }
     attachGizmo();
+    const smoke = smokeLevel(next, frames);
+    targetHaze = 0.25 + smoke * 0.75;
     const profiles = new Map(
       next.fixtures.map((fixture) => [
         fixture.id,
@@ -424,9 +603,12 @@ export function attachStage(canvas: HTMLCanvasElement, hooks: StageHooks): Stage
       transform.dispose();
       controls.dispose();
       disposeGroup(room);
-      disposeGroup(trusses);
+      disposeGroup(guides);
       disposeGroup(bodies);
+      disposeGroup(pools);
       disposeGroup(beams);
+      hazeMesh.geometry.dispose();
+      hazeMaterial.dispose();
       renderer.dispose();
     },
   };
@@ -440,6 +622,37 @@ export function createBeamGeometry(): THREE.ConeGeometry {
   geometry.rotateX(Math.PI);
   geometry.translate(0, 0.5, 0);
   return geometry;
+}
+
+export function createBeamMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color("#ffffff") },
+      uIntensity: { value: 0.5 },
+      uHaze: { value: 0.25 },
+    },
+    vertexShader: BEAM_VERTEX,
+    fragmentShader: BEAM_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+}
+
+function createPoolMaterial(color: THREE.Color, intensity: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: color },
+      uIntensity: { value: intensity },
+    },
+    vertexShader: POOL_VERTEX,
+    fragmentShader: POOL_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
 }
 
 export function webglAvailable(): boolean {
@@ -463,116 +676,111 @@ function idle(): StageHandle {
   };
 }
 
-function addTrusses(parent: THREE.Group, fixtures: readonly FixtureView[]): void {
-  const clusters = new Map<string, FixtureView[]>();
-  for (const fixture of fixtures) {
-    if (!fixture.placement.hanging || fixture.placement.z < 1.5) {
-      continue;
-    }
-    const key = `${Math.round(fixture.placement.y * 2)}:${Math.round(fixture.placement.z * 2)}`;
-    const list = clusters.get(key);
-    if (list === undefined) {
-      clusters.set(key, [fixture]);
-    } else {
-      list.push(fixture);
-    }
-  }
-  const metal = new THREE.MeshStandardMaterial({ color: "#c5ceda", metalness: 0.55, roughness: 0.35 });
-  for (const cluster of clusters.values()) {
-    if (cluster.length < 2) {
-      continue;
-    }
-    const xs = cluster.map((fixture) => fixture.placement.x);
-    const y = cluster.reduce((sum, fixture) => sum + fixture.placement.y, 0) / cluster.length;
-    const z = cluster.reduce((sum, fixture) => sum + fixture.placement.z, 0) / cluster.length;
-    const minX = Math.min(...xs) - 0.55;
-    const maxX = Math.max(...xs) + 0.55;
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX, 0.1, 0.1), metal);
-    const at = mvrToThree((minX + maxX) / 2, y, z);
-    bar.position.set(at[0], at[1], at[2]);
-    parent.add(bar);
-    for (const x of [minX, maxX]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, Math.max(z, 0.2), 0.08), metal);
-      const legAt = mvrToThree(x, y, z / 2);
-      leg.position.set(legAt[0], legAt[1], legAt[2]);
-      parent.add(leg);
-    }
-  }
+function addDjBooth(parent: THREE.Group, depth: number): void {
+  const booth = new THREE.Group();
+  const deskMat = new THREE.MeshStandardMaterial({ color: "#192234", roughness: 0.5, metalness: 0.35 });
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.02, 0.72), deskMat);
+  desk.position.y = 0.51;
+
+  // Subtle aurora accent strip on the front of the DJ booth.
+  const trim = new THREE.Mesh(
+    new THREE.BoxGeometry(1.76, 0.04, 0.02),
+    new THREE.MeshBasicMaterial({ color: "#22d3ee" }),
+  );
+  trim.position.set(0, 0.94, 0.37);
+
+  // Twin jog platter accents on the deck top so DJ orientation is unmistakable.
+  const platterGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.03, 20);
+  const deckA = new THREE.Mesh(platterGeo, new THREE.MeshBasicMaterial({ color: "#22d3ee" }));
+  deckA.position.set(-0.46, 1.04, 0);
+  const deckB = new THREE.Mesh(platterGeo.clone(), new THREE.MeshBasicMaterial({ color: "#a855f7" }));
+  deckB.position.set(0.46, 1.04, 0);
+
+  booth.add(desk, trim, deckA, deckB);
+  const at = mvrToThree(0, Math.max(1.2, depth * 0.86), 0);
+  booth.position.set(at[0], 0, at[2]);
+  parent.add(booth);
 }
 
-function addBody(group: THREE.Group, kind: string, selected: boolean): void {
-  const color = selected ? "#f2c14e" : bodyColor(kind);
-  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.18 });
+function addBody(group: THREE.Group, kind: string, selected: boolean, hanging: boolean): THREE.Mesh | null {
+  const color = selected ? "#22d3ee" : bodyColor(kind);
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.35 });
+  const sign = hanging ? -1 : 1;
   if (kind === "moving_head") {
-    const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.12), material);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.24), material);
-    head.position.y = -0.18;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.22), material);
+    const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.08), material);
+    yoke.position.y = sign * 0.1;
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.24, 16), material);
+    head.position.y = sign * 0.22;
     const lens = new THREE.Mesh(
-      new THREE.CircleGeometry(0.07, 16),
-      new THREE.MeshBasicMaterial({ color: selected ? "#fff4c8" : "#d7ecff" }),
+      new THREE.CircleGeometry(0.085, 18),
+      new THREE.MeshBasicMaterial({ color: "#e6f7ff", transparent: true }),
     );
-    lens.position.set(0, -0.18, 0.13);
-    group.add(yoke, head, lens);
-    return;
+    lens.rotation.x = hanging ? Math.PI / 2 : -Math.PI / 2;
+    lens.position.set(0, sign * 0.35, 0);
+    group.add(base, yoke, head, lens);
+    return lens;
   }
   if (kind === "strobe") {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.16, 0.2), material);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 0.18), material);
     const face = new THREE.Mesh(
-      new THREE.BoxGeometry(0.66, 0.05, 0.02),
-      new THREE.MeshBasicMaterial({ color: "#f6f4ee" }),
+      new THREE.BoxGeometry(0.58, 0.04, 0.08),
+      new THREE.MeshBasicMaterial({ color: "#f6f8fc", transparent: true }),
     );
-    face.position.y = -0.09;
+    face.position.y = sign * 0.08;
     group.add(bar, face);
-    return;
+    return face;
   }
   if (kind === "smoke") {
-    group.add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.32), material));
-    return;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.3), material);
+    group.add(body);
+    return null;
   }
-  const radius = kind === "wash" ? 0.24 : 0.16;
-  const can = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.86, 0.3, 16), material);
+  const radius = kind === "wash" ? 0.21 : 0.14;
+  const can = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.84, 0.26, 18), material);
   const lens = new THREE.Mesh(
-    new THREE.CircleGeometry(radius * 0.72, 18),
-    new THREE.MeshBasicMaterial({ color: selected ? "#fff1c2" : "#ffe7c2" }),
+    new THREE.CircleGeometry(radius * 0.74, 18),
+    new THREE.MeshBasicMaterial({ color: "#ffe7c2", transparent: true }),
   );
-  lens.rotation.x = Math.PI / 2;
-  lens.position.y = -0.16;
+  lens.rotation.x = hanging ? Math.PI / 2 : -Math.PI / 2;
+  lens.position.y = sign * 0.14;
   group.add(can, lens);
+  return lens;
 }
 
 function bodyColor(kind: string): string {
   if (kind === "wash") {
-    return "#e0a84a";
+    return "#3b475e";
   }
   if (kind === "moving_head") {
-    return "#2a3142";
+    return "#232c3d";
   }
   if (kind === "strobe") {
-    return "#efeae2";
+    return "#475569";
   }
   if (kind === "dimmer") {
-    return "#c9a36a";
+    return "#3d4657";
   }
   if (kind === "smoke") {
-    return "#6e7584";
+    return "#334155";
   }
-  return "#d7deea";
+  return "#2e394d";
 }
 
 function beamShape(kind: string): { radius: number; length: number } {
   if (kind === "moving_head") {
-    return { radius: 0.16, length: 5.2 };
+    return { radius: 0.22, length: 5.8 };
   }
   if (kind === "strobe") {
-    return { radius: 1.15, length: 2.4 };
+    return { radius: 1.25, length: 3.0 };
   }
   if (kind === "wash") {
-    return { radius: 0.72, length: 4.4 };
+    return { radius: 0.92, length: 4.8 };
   }
   if (kind === "dimmer") {
-    return { radius: 0.48, length: 2.1 };
+    return { radius: 0.6, length: 3.6 };
   }
-  return { radius: 0.42, length: 4.2 };
+  return { radius: 0.52, length: 4.6 };
 }
 
 function makeLabel(text: string): THREE.Sprite | null {
@@ -583,17 +791,20 @@ function makeLabel(text: string): THREE.Sprite | null {
   if (context === null) {
     return null;
   }
-  context.fillStyle = "rgba(10, 12, 18, 0.78)";
-  context.fillRect(8, 10, 240, 44);
-  context.fillStyle = "#f5f7fb";
-  context.font = "600 28px sans-serif";
+  context.fillStyle = "rgba(8, 11, 17, 0.86)";
+  context.fillRect(10, 12, 236, 40);
+  context.strokeStyle = "rgba(34, 211, 238, 0.65)";
+  context.lineWidth = 3;
+  context.strokeRect(10, 12, 236, 40);
+  context.fillStyle = "#eef2f9";
+  context.font = "600 24px sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText(text, 128, 32);
   const texture = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
-  sprite.scale.set(0.78, 0.2, 1);
-  sprite.position.set(0, 0.36, 0);
+  sprite.scale.set(0.76, 0.19, 1);
+  sprite.position.set(0, 0.34, 0);
   return sprite;
 }
 
@@ -616,7 +827,7 @@ function disposeObject(object: THREE.Object3D): void {
       material.dispose();
     }
   }
-  if (object instanceof THREE.LineSegments) {
+  if (object instanceof THREE.Line || object instanceof THREE.LineSegments) {
     object.geometry.dispose();
     disposeMaterial(object.material);
   }

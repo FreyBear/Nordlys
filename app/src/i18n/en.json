@@ -47,7 +47,7 @@
     "openStageDocked": "Show 3D Stage"
   },
   "hint": {
-    "body": "This is a demo room: a stage, a truss, washes, moving heads and a strobe. Drag in the picture to look around, scroll to zoom, and right-drag to pan. Click a fixture and drag the arrows to move it, or type the metres. Rig holds the patch and the warnings.",
+    "body": "Switch between Autopilot and Manual DJ in the top bar. Open Rig (or 3D: Docked / Window) to place lights freely around the dance floor around the DJ booth.",
     "dismiss": "Got it"
   },
   "engine": {
@@ -137,6 +137,8 @@
     "library": "Fixture library",
     "place": "Place",
     "fixtures": "Fixtures",
+    "autoArrange": "Auto-arrange",
+    "advanced": "More options",
     "none": "No fixtures yet.",
     "venue": "Room",
     "width": "Width (m)",
@@ -155,9 +157,9 @@
     "clearAim": "Clear aim",
     "warnings": "Rig feedback",
     "noWarnings": "No warnings.",
-    "import": "Open MVR",
-    "export": "Save MVR",
-    "addFile": "Add OFL or GDTF file",
+    "import": "Open setup",
+    "export": "Save setup",
+    "addFile": "Import light",
     "webgl": "This browser has no WebGL, so the room is not drawn. You can still place fixtures with the numbers.",
     "channels": "{count} channels",
     "drag": "Drag the arrows to move the selected fixture. The numbers are metres.",

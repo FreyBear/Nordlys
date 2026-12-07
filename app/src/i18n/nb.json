@@ -47,7 +47,7 @@
     "openStageDocked": "Vis 3D-scene"
   },
   "hint": {
-    "body": "Dette er et demorom: scene, truss, wash, moving heads og en strobe. Dra i bildet for å se deg rundt, rull for å zoome, og dra med høyre knapp for å panorere. Klikk en lampe og dra pilene for å flytte den, eller skriv meterne. Rigg har patch og advarsler.",
+    "body": "Bytt mellom Autopilot og Manuell DJ i toppfeltet. Åpne Rigg (eller 3D: Dokket / Eget vindu) for å plassere lamper fritt rundt og over dansegulvet ved DJ-bordet.",
     "dismiss": "Skjønner"
   },
   "engine": {
@@ -137,6 +137,8 @@
     "library": "Lampebibliotek",
     "place": "Plasser",
     "fixtures": "Lamper",
+    "autoArrange": "Plasser automatisk",
+    "advanced": "Flere valg",
     "none": "Ingen lamper ennå.",
     "venue": "Rom",
     "width": "Bredde (m)",
@@ -155,9 +157,9 @@
     "clearAim": "Fjern siktepunkt",
     "warnings": "Riggtilbakemelding",
     "noWarnings": "Ingen advarsler.",
-    "import": "Åpne MVR",
-    "export": "Lagre MVR",
-    "addFile": "Legg til OFL- eller GDTF-fil",
+    "import": "Åpne oppsett",
+    "export": "Lagre oppsett",
+    "addFile": "Importer lampe",
     "webgl": "Nettleseren har ikke WebGL, så rommet tegnes ikke. Du kan fortsatt plassere lamper med tallene.",
     "channels": "{count} kanaler",
     "drag": "Dra pilene for å flytte den valgte lampen. Tallene er meter.",

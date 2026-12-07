@@ -1,5 +1,6 @@
 <script lang="ts">
   import { _ } from "svelte-i18n";
+  import { autoArrangeDanceFloor, autoOrientPlacement } from "./autoLayout";
   import type { FixtureView, ProfileView, RigDocument, WarningView } from "./preview";
   import StageView from "./StageView.svelte";
   import {
@@ -29,6 +30,7 @@
 
   const roles = ["front", "wash", "back", "side", "effect", "strobe", "blinder", "audience", "floor"];
   let selectedId = $state<number | null>(null);
+  let manualOrientIds = $state<number[]>([]);
 
   const selected = $derived(rig?.fixtures.find((fixture) => fixture.id === selectedId) ?? null);
 
@@ -82,11 +84,50 @@
     return target instanceof HTMLInputElement ? target.checked : false;
   }
 
-  function update(fields: Record<string, unknown>): void {
+  function update(fields: Record<string, unknown>, markManualOrient = false): void {
     if (selected === null) {
       return;
     }
+    if (markManualOrient && !manualOrientIds.includes(selected.id)) {
+      manualOrientIds = [...manualOrientIds, selected.id];
+    }
     send(rigUpdate(selected.id, fields));
+  }
+
+  function moveFixture(id: number, x: number, y: number, z: number): void {
+    if (rig === null) {
+      send(rigUpdate(id, { x, y, z }));
+      return;
+    }
+    const fixture = rig.fixtures.find((item) => item.id === id);
+    if (fixture === undefined || manualOrientIds.includes(id)) {
+      send(rigUpdate(id, { x, y, z }));
+      return;
+    }
+    const kind = rig.library.find((item) => item.key === fixture.profile_key)?.fixture_class ?? "";
+    const orient = autoOrientPlacement(x, y, z, rig.venue, kind);
+    send(rigUpdate(id, { x, y, z, hanging: orient.hanging, rx: orient.rx, ry: orient.ry, rz: orient.rz }));
+  }
+
+  function autoArrange(): void {
+    if (rig === null) {
+      return;
+    }
+    manualOrientIds = [];
+    for (const placed of autoArrangeDanceFloor(rig)) {
+      send(
+        rigUpdate(placed.id, {
+          x: placed.x,
+          y: placed.y,
+          z: placed.z,
+          rx: placed.rx,
+          ry: placed.ry,
+          rz: placed.rz,
+          hanging: placed.hanging,
+          aim: placed.aim,
+        }),
+      );
+    }
   }
 
   async function readFile(event: Event, kind: "mvr" | "profile"): Promise<void> {
@@ -122,7 +163,12 @@
         <input type="file" accept=".json,.gdtf,.xml,application/json" disabled={!connected} onchange={(event) => void readFile(event, "profile")} />
       </label>
     {/if}
-    <h2>{$_("planner.fixtures")}</h2>
+    <div class="section-row">
+      <h2>{$_("planner.fixtures")}</h2>
+      {#if rig !== null && rig.fixtures.length > 0}
+        <button type="button" class="nl-btn-cyan" onclick={autoArrange}>{$_("planner.autoArrange")}</button>
+      {/if}
+    </div>
     {#if rig === null || rig.fixtures.length === 0}
       <p>{$_("planner.none")}</p>
     {:else}
@@ -140,7 +186,7 @@
   </section>
 
   <section class="view">
-    <StageView {rig} {frames} {selectedId} onSelect={(id) => (selectedId = id)} onMove={(id, x, y, z) => send(rigUpdate(id, { x, y, z }))} />
+    <StageView {rig} {frames} {selectedId} onSelect={(id) => (selectedId = id)} onMove={moveFixture} />
     <p class="hint">{$_("show.orbit")} {$_("planner.drag")}</p>
     {#if !connected}
       <p class="hint">{$_("planner.offline")}</p>
@@ -155,32 +201,17 @@
   </section>
 
   <section>
-    <h2>{$_("planner.venue")}</h2>
-    {#if rig !== null}
-      <label>{$_("planner.width")} <input type="number" step="0.1" value={rig.venue.width} onchange={(event) => send(rigVenue({ width: numberFrom(event) }))} /></label>
-      <label>{$_("planner.depth")} <input type="number" step="0.1" value={rig.venue.depth} onchange={(event) => send(rigVenue({ depth: numberFrom(event) }))} /></label>
-      <label>{$_("planner.height")} <input type="number" step="0.1" value={rig.venue.height} onchange={(event) => send(rigVenue({ height: numberFrom(event) }))} /></label>
-      <label>{$_("planner.audience")} <input type="number" step="0.1" value={rig.venue.audience_depth} onchange={(event) => send(rigVenue({ audience_depth: numberFrom(event) }))} /></label>
-    {/if}
-
     {#if selected !== null}
       <h2>{selected.label}</h2>
-      <p>{reasonText(selected)}</p>
+      <p class="meta">{reasonText(selected)}</p>
       <label>{$_("planner.label")} <input value={selected.label} onchange={(event) => update({ label: textFrom(event) })} /></label>
       <label>{$_("planner.universe")} <input type="number" min="1" value={selected.universe} onchange={(event) => update({ universe: numberFrom(event) })} /></label>
       <label>{$_("planner.address")} <input type="number" min="1" max="512" value={selected.address} onchange={(event) => update({ address: numberFrom(event) })} /></label>
-      <label class="check">{$_("planner.hanging")} <input type="checkbox" checked={selected.placement.hanging} onchange={(event) => update({ hanging: checkedFrom(event) })} /></label>
       <p>{$_("planner.position")}</p>
       <div class="xyz">
-        <input aria-label="x" type="number" step="0.1" value={selected.placement.x} onchange={(event) => update({ x: numberFrom(event) })} />
-        <input aria-label="y" type="number" step="0.1" value={selected.placement.y} onchange={(event) => update({ y: numberFrom(event) })} />
-        <input aria-label="z" type="number" step="0.1" value={selected.placement.z} onchange={(event) => update({ z: numberFrom(event) })} />
-      </div>
-      <p>{$_("planner.rotation")}</p>
-      <div class="xyz">
-        <input aria-label="rx" type="number" step="1" value={selected.placement.rx} onchange={(event) => update({ rx: numberFrom(event) })} />
-        <input aria-label="ry" type="number" step="1" value={selected.placement.ry} onchange={(event) => update({ ry: numberFrom(event) })} />
-        <input aria-label="rz" type="number" step="1" value={selected.placement.rz} onchange={(event) => update({ rz: numberFrom(event) })} />
+        <input aria-label="x" type="number" step="0.1" value={selected.placement.x} onchange={(event) => moveFixture(selected.id, numberFrom(event), selected.placement.y, selected.placement.z)} />
+        <input aria-label="y" type="number" step="0.1" value={selected.placement.y} onchange={(event) => moveFixture(selected.id, selected.placement.x, numberFrom(event), selected.placement.z)} />
+        <input aria-label="z" type="number" step="0.1" value={selected.placement.z} onchange={(event) => moveFixture(selected.id, selected.placement.x, selected.placement.y, numberFrom(event))} />
       </div>
       <label>
         {$_("planner.role")}
@@ -190,16 +221,36 @@
           {/each}
         </select>
       </label>
-      <button type="button" disabled={!connected || selected.role_source === "auto"} onclick={() => send(rigRoleAuto(selected.id))}>{$_("planner.auto")}</button>
-      <p>{$_("planner.aim")}</p>
-      <div class="xyz">
-        <input aria-label="aim-x" type="number" step="0.1" value={selected.aim?.[0] ?? ""} onchange={(event) => update({ aim: [numberFrom(event), selected.aim?.[1] ?? 1, selected.aim?.[2] ?? 1.5] })} />
-        <input aria-label="aim-y" type="number" step="0.1" value={selected.aim?.[1] ?? ""} onchange={(event) => update({ aim: [selected.aim?.[0] ?? 0, numberFrom(event), selected.aim?.[2] ?? 1.5] })} />
-        <input aria-label="aim-z" type="number" step="0.1" value={selected.aim?.[2] ?? ""} onchange={(event) => update({ aim: [selected.aim?.[0] ?? 0, selected.aim?.[1] ?? 1, numberFrom(event)] })} />
-      </div>
-      <button type="button" onclick={() => update({ aim: null })}>{$_("planner.clearAim")}</button>
+      <details class="more">
+        <summary>{$_("planner.advanced")}</summary>
+        <label class="check">{$_("planner.hanging")} <input type="checkbox" checked={selected.placement.hanging} onchange={(event) => update({ hanging: checkedFrom(event) }, true)} /></label>
+        <p>{$_("planner.rotation")}</p>
+        <div class="xyz">
+          <input aria-label="rx" type="number" step="1" value={selected.placement.rx} onchange={(event) => update({ rx: numberFrom(event) }, true)} />
+          <input aria-label="ry" type="number" step="1" value={selected.placement.ry} onchange={(event) => update({ ry: numberFrom(event) }, true)} />
+          <input aria-label="rz" type="number" step="1" value={selected.placement.rz} onchange={(event) => update({ rz: numberFrom(event) }, true)} />
+        </div>
+        <button type="button" disabled={!connected || selected.role_source === "auto"} onclick={() => send(rigRoleAuto(selected.id))}>{$_("planner.auto")}</button>
+        <p>{$_("planner.aim")}</p>
+        <div class="xyz">
+          <input aria-label="aim-x" type="number" step="0.1" value={selected.aim?.[0] ?? ""} onchange={(event) => update({ aim: [numberFrom(event), selected.aim?.[1] ?? 1, selected.aim?.[2] ?? 1.5] })} />
+          <input aria-label="aim-y" type="number" step="0.1" value={selected.aim?.[1] ?? ""} onchange={(event) => update({ aim: [selected.aim?.[0] ?? 0, numberFrom(event), selected.aim?.[2] ?? 1.5] })} />
+          <input aria-label="aim-z" type="number" step="0.1" value={selected.aim?.[2] ?? ""} onchange={(event) => update({ aim: [selected.aim?.[0] ?? 0, selected.aim?.[1] ?? 1, numberFrom(event)] })} />
+        </div>
+        <button type="button" onclick={() => update({ aim: null })}>{$_("planner.clearAim")}</button>
+      </details>
       <button type="button" onclick={() => send(rigRemove(selected.id))}>×</button>
     {/if}
+
+    <details class="more">
+      <summary>{$_("planner.venue")}</summary>
+      {#if rig !== null}
+        <label>{$_("planner.width")} <input type="number" step="0.1" value={rig.venue.width} onchange={(event) => send(rigVenue({ width: numberFrom(event) }))} /></label>
+        <label>{$_("planner.depth")} <input type="number" step="0.1" value={rig.venue.depth} onchange={(event) => send(rigVenue({ depth: numberFrom(event) }))} /></label>
+        <label>{$_("planner.height")} <input type="number" step="0.1" value={rig.venue.height} onchange={(event) => send(rigVenue({ height: numberFrom(event) }))} /></label>
+        <label>{$_("planner.audience")} <input type="number" step="0.1" value={rig.venue.audience_depth} onchange={(event) => send(rigVenue({ audience_depth: numberFrom(event) }))} /></label>
+      {/if}
+    </details>
 
     <h2>{$_("planner.warnings")}</h2>
     {#if rig === null || rig.warnings.length === 0}
@@ -255,6 +306,33 @@
   .meta {
     color: var(--nl-muted);
     font-size: 0.82rem;
+  }
+
+  .section-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .section-row h2 {
+    margin: 0;
+  }
+
+  .more {
+    margin: 0.75rem 0;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--nl-radius-md);
+    background: var(--nl-base);
+    border: 1px solid var(--nl-border);
+  }
+
+  .more summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.84rem;
+    color: var(--nl-muted);
   }
 
   label,
