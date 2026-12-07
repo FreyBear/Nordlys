@@ -107,6 +107,7 @@ module = [
   "pygdtf",
   "pymvr",
   "mido",
+  "miniaudio",
   "rtmidi",
   "pedalboard",
 ]

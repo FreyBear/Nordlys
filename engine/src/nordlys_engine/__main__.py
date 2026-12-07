@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 from nordlys_engine import __version__
+from nordlys_engine.analysis.audio_io import AUDIO_EXTENSIONS
 from nordlys_engine.analysis.constants import ANALYSIS_VERSION
 from nordlys_engine.analysis.demo_audio import write_demo_wav
 from nordlys_engine.analysis.pipeline import analyze_path
@@ -31,8 +32,8 @@ from nordlys_engine.fixtures.mvr_io import import_mvr
 from nordlys_engine.fixtures.patch import PatchStore
 from nordlys_engine.fixtures.session import open_planner
 from nordlys_engine.library.store import LibraryStore
+from nordlys_engine.platform.paths import user_data_dir
 from nordlys_engine.timeline.events import DEFAULT_HORIZON_BARS
-from nordlys_engine.timeline.from_analysis import analysis_from_document
 from nordlys_engine.timeline.osc import OscOutput
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,11 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="nordlys-engine")
     parser.add_argument("--serve", action="store_true", help="listen for WebSocket clients")
     parser.add_argument("--demo", action="store_true", help="load the synthetic analysis grid")
+    parser.add_argument(
+        "--play",
+        type=Path,
+        help="analyse (if needed) and load an audio file or folder for live playback",
+    )
     parser.add_argument("--host", default=LOCALHOST)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--osc-host", default=LOCALHOST)
@@ -73,6 +79,12 @@ def main(argv: list[str] | None = None) -> None:
     logger.info("starting nordlys-engine %s", __version__)
     if args.demo and not args.serve:
         parser.error("--demo requires --serve")
+    if args.play is not None and not args.serve:
+        parser.error("--play requires --serve")
+    if args.demo and args.play is not None:
+        parser.error("--demo and --play cannot be used together")
+    if args.play is not None and not args.play.exists():
+        parser.error(f"--play path does not exist: {args.play}")
     if not args.serve:
         return
     if args.host != LOCALHOST:
@@ -90,6 +102,8 @@ def main(argv: list[str] | None = None) -> None:
 async def _serve(args: argparse.Namespace) -> None:
     if args.library is not None:
         library = args.library
+    elif args.play is not None:
+        library = user_data_dir() / "library.sqlite"
     else:
         library = Path(tempfile.mkdtemp()) / "library.sqlite"
     store = LibraryStore(library)
@@ -98,14 +112,19 @@ async def _serve(args: argparse.Namespace) -> None:
     output = _open_output(args)
     show: Show | None = None
     try:
-        planner = open_planner(args.demo and args.patch is None and args.rig is None)
+        use_demo_rig = (
+            args.patch is None
+            and args.rig is None
+            and (args.demo or args.play is not None or args.output == "preview")
+        )
+        planner = open_planner(use_demo_rig)
         if args.rig is not None:
             planner.rig = import_mvr(args.rig, planner.library)
             patched = planner.patched()
         elif args.patch is not None:
             patch_store = PatchStore(args.patch)
             patched = patch_store.load_into(planner.library)
-        elif args.demo:
+        elif use_demo_rig:
             patched = planner.patched()
         else:
             patched = ()
@@ -124,12 +143,15 @@ async def _serve(args: argparse.Namespace) -> None:
                 feature_backend="numpy",
                 beat_backend="autocorr",
             )
-            player.load(analysis_from_document(outcome.document))
+            player.load_track(str(outcome.document["content_sha256"]))
             logger.info(
                 "demo track %s version %s",
                 outcome.document["content_sha256"],
                 ANALYSIS_VERSION,
             )
+        elif args.play is not None:
+            first_sha = _load_play_target(args.play, store)
+            player.load_track(first_sha)
         elif args.track_id is not None:
             player.load_track(args.track_id)
         osc = None if args.no_osc else OscOutput(args.osc_host, args.osc_port)
@@ -167,6 +189,33 @@ async def _serve(args: argparse.Namespace) -> None:
         store.close()
         if patch_store is not None:
             patch_store.close()
+
+
+def _load_play_target(target: Path, store: LibraryStore) -> str:
+    """Analyse one audio file or folder into ``store`` and return the first track's SHA-256."""
+    if target.is_dir():
+        files = sorted(
+            path
+            for path in target.rglob("*")
+            if path.is_file() and path.suffix.lower() in AUDIO_EXTENSIONS
+        )
+    else:
+        files = [target]
+    if not files:
+        raise RuntimeError(f"no supported audio files found in {target}")
+    first_sha: str | None = None
+    for path in files:
+        outcome = analyze_path(path, store)
+        sha = str(outcome.document["content_sha256"])
+        bpm = outcome.document.get("bpm")
+        key = outcome.document.get("key")
+        camelot = key.get("camelot") if isinstance(key, dict) else "-"
+        status = "cached" if outcome.skipped else "analysed"
+        logger.info("%s %s (BPM=%s, key=%s, sha=%s)", status, path.name, bpm, camelot, sha[:10])
+        if first_sha is None:
+            first_sha = sha
+    assert first_sha is not None
+    return first_sha
 
 
 def _open_output(

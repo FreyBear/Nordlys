@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from nordlys_engine.__main__ import _load_play_target
+from nordlys_engine.analysis.demo_audio import write_demo_wav
 from nordlys_engine.audio.backend import ManualBackend, NullBackend, open_backend
 from nordlys_engine.audio.player import Player, PlayerError
 from nordlys_engine.library.store import LibraryStore
@@ -126,3 +128,18 @@ def test_null_backend_is_clocked() -> None:
         backend.stop()
     assert seen
     assert seen[0] == 480
+
+
+def test_load_play_target_and_load_track_decode_real_wav_pcm(tmp_path: Path) -> None:
+    wav_path = tmp_path / "demo.wav"
+    write_demo_wav(wav_path)
+    with LibraryStore(tmp_path / "library.sqlite") as store:
+        sha = _load_play_target(wav_path, store)
+        backend = ManualBackend(48_000)
+        player = Player(store, backend, horizon_bars=2)
+        player.load_track(sha)
+        assert player.duration_ms > 0
+        player.play()
+        rendered = player._deck.render(2048) if player._deck is not None else array.array("f")
+        assert any(abs(sample) > 1e-4 for sample in rendered)
+        player.close()

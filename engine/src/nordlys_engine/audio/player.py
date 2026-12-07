@@ -11,10 +11,13 @@ import array
 import logging
 import threading
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
+from nordlys_engine.analysis.audio_io import load_stereo_pcm
 from nordlys_engine.analysis.constants import ANALYSIS_VERSION
+from nordlys_engine.analysis.errors import AudioDecodeError
 from nordlys_engine.audio.backend import (
     OUTPUT_CHANNELS,
     AudioBackend,
@@ -218,8 +221,11 @@ class Player:
         self._emit(events)
 
     def load_track(self, track_id: str) -> None:
-        """Load analysis from the store and play silence of that duration."""
-        self.load(analysis_from_document(load_document(self._store, track_id)), None)
+        """Load analysis from the store, plus stereo PCM when the audio file exists."""
+        document = load_document(self._store, track_id)
+        analysis = analysis_from_document(document)
+        pcm = _pcm_for_document(document, analysis)
+        self.load(analysis, pcm)
 
     def play(self) -> None:
         with self._lock:
@@ -584,7 +590,9 @@ class Player:
         except SelectorError as exc:
             raise PlayerError(str(exc)) from exc
         document = next(doc for facts, doc in library if facts.track_id == choice.track_id)
-        return self._prepare(analysis_from_document(document), None)
+        analysis = analysis_from_document(document)
+        pcm = _pcm_for_document(document, analysis)
+        return self._prepare(analysis, pcm)
 
     def _transition_event(self, plan: TransitionPlan, version: int) -> Event:
         remaining = max(0, plan.start_ms - self.position_ms)
@@ -692,6 +700,21 @@ def _to_block(stereo: np.ndarray) -> array.array[float]:
     buf: array.array[float] = array.array("f")
     buf.frombytes(flat.tobytes())
     return buf
+
+
+def _pcm_for_document(document: dict[str, object], analysis: Analysis) -> array.array[float] | None:
+    raw_path = document.get("path")
+    if not isinstance(raw_path, str) or not raw_path:
+        return None
+    path = Path(raw_path)
+    if not path.is_file():
+        return None
+    total_frames = analysis.duration_ms * analysis.sample_rate // 1000
+    try:
+        return load_stereo_pcm(path, analysis.sample_rate, total_frames)
+    except AudioDecodeError:
+        logger.warning("could not decode playback audio for %s; playing silence", path)
+        return None
 
 
 def _concat(parts: list[array.array[float]]) -> array.array[float]:
