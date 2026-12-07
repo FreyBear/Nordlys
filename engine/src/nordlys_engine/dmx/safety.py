@@ -218,25 +218,39 @@ class SafetyGate:
         buffer = bytearray(DMX_CHANNELS)
         buffer[: min(len(data), DMX_CHANNELS)] = data[:DMX_CHANNELS]
         channels = self._by_universe.get(universe, ())
+        clamped_pan: set[int] = set()
+        clamped_tilt: set[int] = set()
         for channel in channels:
             raw = buffer[channel.index]
             if channel.kind is ChannelKind.STROBE:
                 buffer[channel.index] = self._strobe(channel, raw)
             elif channel.kind is ChannelKind.PAN:
-                buffer[channel.index] = self._axis(
+                clamped = self._axis(
                     channel, raw, channel.pan_min, channel.pan_max, channel.max_pan_per_s
                 )
+                buffer[channel.index] = clamped
+                if clamped != raw:
+                    clamped_pan.add(channel.fixture_id)
             elif channel.kind is ChannelKind.TILT:
-                buffer[channel.index] = self._axis(
+                clamped = self._axis(
                     channel, raw, channel.tilt_min, channel.tilt_max, channel.max_tilt_per_s
                 )
+                buffer[channel.index] = clamped
+                if clamped != raw:
+                    clamped_tilt.add(channel.fixture_id)
             elif channel.kind is ChannelKind.INTENSITY or channel.blink_limited:
                 capped = int(round(raw * min(self.safety.max_intensity, channel.max_intensity)))
                 limited = self._slew(channel, capped, channel.max_dimmer_per_s)
                 buffer[channel.index] = self._edges(channel, limited)
             else:
                 buffer[channel.index] = raw
-        self._apply_zones(buffer, channels)
+        zoned_pan = self._apply_zones(buffer, channels)
+        clamped_pan.update(zoned_pan)
+        for channel in channels:
+            if channel.kind is ChannelKind.PAN_FINE and channel.fixture_id in clamped_pan:
+                buffer[channel.index] = 0
+            elif channel.kind is ChannelKind.TILT_FINE and channel.fixture_id in clamped_tilt:
+                buffer[channel.index] = 0
         return bytes(buffer)
 
     def _strobe(self, channel: BoundChannel, raw: int) -> int:
@@ -291,7 +305,8 @@ class SafetyGate:
         self._level[key] = value
         return value
 
-    def _apply_zones(self, buffer: bytearray, channels: tuple[BoundChannel, ...]) -> None:
+    def _apply_zones(self, buffer: bytearray, channels: tuple[BoundChannel, ...]) -> set[int]:
+        adjusted: set[int] = set()
         pans = {
             channel.fixture_id: channel for channel in channels if channel.kind is ChannelKind.PAN
         }
@@ -317,6 +332,8 @@ class SafetyGate:
                     pan_fraction = zone.pan_max
                 buffer[pan.index] = int(round(pan_fraction * 255))
                 self._level[(pan.universe, pan.index)] = buffer[pan.index]
+                adjusted.add(fixture_id)
+        return adjusted
 
 
 def _bind_fixture(fixture: PatchedFixture, profile: FixtureProfile) -> list[BoundChannel]:

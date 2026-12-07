@@ -92,7 +92,14 @@ def _channels(mode: Any, warnings: list[str]) -> list[ChannelDef]:
         if kind is ChannelKind.STROBE:
             spans = _strobe_spans(channel)
         found.append(ChannelDef(start, kind, spans=spans))
-    # 16-bit fine bytes share the attribute. Keep the coarse offset only.
+        if len(offset) >= 2 and kind in {ChannelKind.PAN, ChannelKind.TILT}:
+            fine_start = int(offset[1]) - 1
+            if fine_start >= 0 and fine_start != start:
+                fine_kind = (
+                    ChannelKind.PAN_FINE if kind is ChannelKind.PAN else ChannelKind.TILT_FINE
+                )
+                found.append(ChannelDef(fine_start, fine_kind))
+    # Map consecutive 16-bit pan/tilt fine bytes; skip other duplicate fine bytes.
     coarse: dict[ChannelKind, ChannelDef] = {}
     ordered: list[ChannelDef] = []
     for channel in sorted(found, key=lambda item: item.offset):
@@ -100,12 +107,20 @@ def _channels(mode: Any, warnings: list[str]) -> list[ChannelDef]:
         if (
             previous is not None
             and channel.offset == previous.offset + 1
-            and channel.kind
-            in {
-                ChannelKind.PAN,
-                ChannelKind.TILT,
-                ChannelKind.INTENSITY,
-            }
+            and channel.kind in {ChannelKind.PAN, ChannelKind.TILT}
+        ):
+            fine_kind = (
+                ChannelKind.PAN_FINE if channel.kind is ChannelKind.PAN else ChannelKind.TILT_FINE
+            )
+            if fine_kind not in coarse:
+                fine_def = ChannelDef(channel.offset, fine_kind)
+                coarse[fine_kind] = fine_def
+                ordered.append(fine_def)
+            continue
+        if (
+            previous is not None
+            and channel.offset == previous.offset + 1
+            and channel.kind is ChannelKind.INTENSITY
         ):
             warnings.append(f"ignored fine {channel.kind.value} byte at offset {channel.offset}")
             continue

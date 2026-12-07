@@ -6,10 +6,13 @@ from pathlib import Path
 
 from nordlys_engine.audio.backend import ManualBackend
 from nordlys_engine.audio.player import Player
-from nordlys_engine.director.scenes import AUTOMATIC_SCENES
+from nordlys_engine.control.surface import ControlSurface
+from nordlys_engine.director.compile import compile_looks
+from nordlys_engine.director.director import Decision, Music
+from nordlys_engine.director.scenes import AUTOMATIC_SCENES, MOVEMENTS
 from nordlys_engine.director.show import Show
 from nordlys_engine.dmx.output import PreviewOutput
-from nordlys_engine.dmx.safety import STROBE_CEILING_HZ, commanded_strobe_hz
+from nordlys_engine.dmx.safety import STROBE_CEILING_HZ, ShowSafety, commanded_strobe_hz
 from nordlys_engine.fixtures.builtin import library_with_builtins
 from nordlys_engine.fixtures.model import PatchedFixture, Role
 from nordlys_engine.timeline.events import make_event
@@ -107,6 +110,47 @@ def test_same_drop_renders_on_each_synthetic_rig() -> None:
         assert show.last.reason == "hit"
         assert any(frame)
         show.close()
+
+
+def test_role_layers_differentiate_front_side_strobe_and_audience() -> None:
+    library = library_with_builtins()
+    fixtures = (
+        PatchedFixture(1, "nordlys/rgb", "4ch", 1, 1, Role.FRONT, label="Front", x=0.0, y=1.0),
+        PatchedFixture(2, "nordlys/rgb", "4ch", 1, 5, Role.SIDE, label="Side L", x=-4.0, y=3.0),
+        PatchedFixture(3, "nordlys/rgb", "4ch", 1, 9, Role.SIDE, label="Side R", x=4.0, y=3.0),
+        PatchedFixture(4, "nordlys/head", "7ch", 1, 20, Role.STROBE, label="Strobe", x=0.0, y=2.0),
+        PatchedFixture(
+            5, "nordlys/dimmer", "1ch", 1, 40, Role.AUDIENCE, label="House", x=0.0, y=-3.0
+        ),
+    )
+    control = ControlSurface(ShowSafety())
+    music = Music(0, 128.0, 469, 1875, 1, 2, 1, 0.25, 0.1, 4, 0.65)
+    looks = compile_looks(Decision("side_chase", "phrase"), music, fixtures, library, control, 0.0)
+
+    # Strobe stays dark during a normal mid-energy scene; audience stays dimmed.
+    assert looks[4].intensity == 0.0
+    assert looks[4].strobe_hz == 0.0
+    assert looks[5].intensity <= 0.2
+    # Front stays reliably lit; left/right sides alternate based on spatial x.
+    assert looks[1].intensity >= 0.55
+    assert looks[2].intensity != looks[3].intensity
+
+
+def test_moving_heads_mirror_pan_across_centre_line() -> None:
+    library = library_with_builtins()
+    fixtures = (
+        PatchedFixture(1, "nordlys/head", "7ch", 1, 1, Role.EFFECT, label="Head L", x=-2.0, y=2.5),
+        PatchedFixture(2, "nordlys/head", "7ch", 1, 10, Role.EFFECT, label="Head R", x=2.0, y=2.5),
+    )
+    control = ControlSurface(ShowSafety())
+    music = Music(1000, 128.0, 469, 1875, 2, 1, 1, 0.2, 0.3, 1, 0.7)
+    assert {"still", "sweep", "figure8", "circle", "fan", "tilt_wave"} <= MOVEMENTS
+    for scene_id in ("sweep", "aurora_wave", "sparkle", "club_fan"):
+        looks = compile_looks(Decision(scene_id, "phrase"), music, fixtures, library, control, 0.0)
+        pan_l = looks[1].pan
+        pan_r = looks[2].pan
+        assert pan_l is not None and pan_r is not None
+        assert pan_l + pan_r == 1.0 or abs((pan_l + pan_r) - 1.0) < 1e-6
 
 
 def _show() -> Show:

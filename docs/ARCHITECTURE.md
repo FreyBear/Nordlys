@@ -89,8 +89,8 @@ Pipeline per fil (idempotent, versjonert). Kommandoen er `nordlys-analyze`. Se [
 Se pkt. 4 og [TIDSLINJE.md](TIDSLINJE.md). In-process pub/sub, pluss OSC (`python-osc`) og WebSocket (`websockets`). Bussen kalles på den tråden som publiserer. Abonnenter skal ikke blokkere.
 
 ### 2.5 Lysregissør og lampemodell
-- `Fixture` har evner, klasse, rolle og grenser. Posisjon, rotasjon og om lampen henger, ligger på riggen (ADR-032).
-- Ti vanlige scener pluss build-up, drop-smell og blackout. En scene er palett, bevegelse og intensitetsmønster, og kompileres til ett uttrykk per lampe. `fixtures` oversetter til kanaler. Manglende farge blir intensitet, manglende strobe blir blink, manglende pan/tilt blir stående.
+- `Fixture` har evner, klasse, rolle og grenser. Posisjon, rotasjon og om lampen henger, ligger på riggen (ADR-032) og følger med inn i regissøren for romlig symmetri (ADR-037).
+- Tolv vanlige scener pluss build-up, drop-smell og blackout. En scene kompileres lagvis per rolle (`front`, `wash`/`floor`, `side`/`back`, `effect`, `strobe`/`blinder`, `audience`), med seks bevegelsesfigurer (`still`, `sweep`, `figure8`, `circle`, `fan`, `tilt_wave`) og speiling over midtlinjen (ADR-037). `fixtures` oversetter til kanaler, inkludert 16-bit `pan_fine`/`tilt_fine` når lampeprofilen har dem. Manglende farge blir intensitet, manglende strobe blir blink, manglende pan/tilt blir stående.
 - `SafetyGate` ligger etter kompileringen og før enhver `DmxOutput`. Strobe-taket er 10 Hz, med 3 Hz som følsom innstilling (ADR-025).
 - Profiler: Open Fixture Library (JSON, egen leser) og GDTF (`pygdtf`). Patchen er rader i `patch.sqlite` (ADR-027). Rigg med plassering lagres som MVR via `pymvr` (ADR-032). OFL-korpuset følger ikke med. Noen små egenproduserte profiler gjør det.
 

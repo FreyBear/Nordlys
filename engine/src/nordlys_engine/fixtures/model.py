@@ -64,7 +64,9 @@ class ChannelKind(StrEnum):
     WHITE = "white"
     AMBER = "amber"
     PAN = "pan"
+    PAN_FINE = "pan_fine"
     TILT = "tilt"
+    TILT_FINE = "tilt_fine"
     STROBE = "strobe"
     COLOR_WHEEL = "color_wheel"
     ZOOM = "zoom"
@@ -235,6 +237,9 @@ class PatchedFixture:
     groups: tuple[str, ...] = ()
     label: str = ""
     limits: FixtureLimits = field(default_factory=FixtureLimits)
+    x: float = 0.0
+    y: float = 0.0
+    z: float = 0.0
 
     def __post_init__(self) -> None:
         if self.universe < 1 or self.universe > 63999:

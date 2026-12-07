@@ -7,10 +7,23 @@ from pathlib import Path
 
 import pytest
 
-from nordlys_engine.dmx.safety import STROBE_CEILING_HZ, ShowSafety, commanded_strobe_hz
+from nordlys_engine.dmx.output import NullOutput
+from nordlys_engine.dmx.safety import (
+    STROBE_CEILING_HZ,
+    SafetyGate,
+    ShowSafety,
+    bindings,
+    commanded_strobe_hz,
+)
 from nordlys_engine.fixtures.builtin import library_with_builtins
 from nordlys_engine.fixtures.gdtf import load_gdtf
-from nordlys_engine.fixtures.model import PatchedFixture, Role
+from nordlys_engine.fixtures.model import (
+    ChannelKind,
+    FixtureLibrary,
+    FixtureLimits,
+    PatchedFixture,
+    Role,
+)
 from nordlys_engine.fixtures.ofl import load_ofl_document
 from nordlys_engine.fixtures.patch import PatchError, PatchStore
 from nordlys_engine.fixtures.render import FixtureLook, render_frames
@@ -124,6 +137,109 @@ def test_gdtf_mode_exposes_dimmer_strobe_and_pan(tmp_path: Path) -> None:
     shutter = profile.channels[1]
     assert commanded_strobe_hz(249, shutter.spans) == pytest.approx(20)
     assert "position" in profile.capabilities
+
+
+def test_16bit_pan_tilt_ofl_gdtf_render_and_safety_clamp(tmp_path: Path) -> None:
+    ofl_16 = {
+        "name": "Pro Mover 16",
+        "categories": ["Moving Head"],
+        "availableChannels": {
+            "Dimmer": {"capability": {"type": "Intensity"}},
+            "Pan": {
+                "fineChannelAliases": ["Pan fine"],
+                "capability": {"type": "Pan", "angleStart": "-270deg", "angleEnd": "270deg"},
+            },
+            "Tilt": {
+                "fineChannelAliases": ["Tilt fine"],
+                "capability": {"type": "Tilt", "angleStart": "-135deg", "angleEnd": "135deg"},
+            },
+        },
+        "modes": [{"name": "5ch", "channels": ["Dimmer", "Pan", "Pan fine", "Tilt", "Tilt fine"]}],
+    }
+    profile = load_ofl_document(ofl_16, "nordlys/mover16")[0]
+    kinds = [ch.kind for ch in profile.channels]
+    assert kinds == [
+        ChannelKind.INTENSITY,
+        ChannelKind.PAN,
+        ChannelKind.PAN_FINE,
+        ChannelKind.TILT,
+        ChannelKind.TILT_FINE,
+    ]
+
+    library = FixtureLibrary()
+    library.add(profile)
+    fixture = PatchedFixture(
+        1,
+        profile.key,
+        profile.mode,
+        1,
+        1,
+        Role.EFFECT,
+        limits=FixtureLimits(pan_min=0.1, pan_max=0.6),
+    )
+    # Render a fractional pan (0.502) that produces a non-zero fine byte.
+    look = FixtureLook(1.0, (1.0, 1.0, 1.0), 0.502, 0.251, 0.0, 0.0)
+    frame = render_frames([fixture], library, {1: look}, 0, ShowSafety())[1]
+    pan16 = (frame[1] << 8) | frame[2]
+    tilt16 = (frame[3] << 8) | frame[4]
+    assert abs(pan16 / 65_535 - 0.502) < 1e-4
+    assert abs(tilt16 / 65_535 - 0.251) < 1e-4
+    assert frame[2] > 0
+
+    # SafetyGate preserves the fine byte inside limits, and zeroes it when pan is clamped.
+    gate = SafetyGate(NullOutput(), ShowSafety(), bindings([fixture], library))
+    safe_inside = gate.send_frame(1, frame)
+    assert safe_inside[1] == frame[1] and safe_inside[2] == frame[2]
+
+    over = render_frames(
+        [fixture],
+        library,
+        {1: FixtureLook(1.0, (1.0, 1.0, 1.0), 0.902, 0.251, 0.0, 0.0)},
+        0,
+        ShowSafety(),
+    )[1]
+    safe_clamped = gate.send_frame(1, over)
+    assert safe_clamped[1] <= int(round(0.6 * 255))
+    assert safe_clamped[2] == 0
+
+    # GDTF 16-bit Offset="1,2" also maps PAN_FINE.
+    gdtf_path = tmp_path / "mover16.gdtf"
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<GDTF DataVersion="1.2">
+  <FixtureType Manufacturer="Nordlys" Name="Mover16" ShortName="M16" LongName="Mover16"
+    Description="synthetic" FixtureTypeID="8EAC5323-C63A-4C21-96CF-5DBF4AF049B7">
+    <AttributeDefinitions>
+      <Attributes><Attribute Name="Pan"/><Attribute Name="Tilt"/></Attributes>
+    </AttributeDefinitions>
+    <Geometries><Geometry Name="Base"/></Geometries>
+    <DMXModes>
+      <DMXMode Name="16bit" Geometry="Base">
+        <DMXChannels>
+          <DMXChannel DMXBreak="1" Offset="1,2" Geometry="Base">
+            <LogicalChannel Attribute="Pan">
+              <ChannelFunction Name="Pan" Attribute="Pan" DMXFrom="0/2"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="3,4" Geometry="Base">
+            <LogicalChannel Attribute="Tilt">
+              <ChannelFunction Name="Tilt" Attribute="Tilt" DMXFrom="0/2"/>
+            </LogicalChannel>
+          </DMXChannel>
+        </DMXChannels>
+      </DMXMode>
+    </DMXModes>
+  </FixtureType>
+</GDTF>
+"""
+    with zipfile.ZipFile(gdtf_path, "w") as archive:
+        archive.writestr("description.xml", xml)
+    gdtf_profile = load_gdtf(gdtf_path)[0]
+    assert [ch.kind for ch in gdtf_profile.channels] == [
+        ChannelKind.PAN,
+        ChannelKind.PAN_FINE,
+        ChannelKind.TILT,
+        ChannelKind.TILT_FINE,
+    ]
 
 
 def test_patch_rejects_overlap_and_addresses_past_the_universe(tmp_path: Path) -> None:

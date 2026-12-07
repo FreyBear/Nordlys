@@ -74,6 +74,18 @@ def _render_fixture(
         limited = min(strobe_hz, safety.max_strobe_hz)
         if not _blink_on(position_ms, limited):
             intensity = 0.0
+    has_pan_fine = profile.channel(ChannelKind.PAN_FINE) is not None
+    has_tilt_fine = profile.channel(ChannelKind.TILT_FINE) is not None
+    pan_coarse, pan_fine = (
+        _split16(look.pan)
+        if (look.pan is not None and has_pan_fine)
+        else (_byte(look.pan or 0.0), 0)
+    )
+    tilt_coarse, tilt_fine = (
+        _split16(look.tilt)
+        if (look.tilt is not None and has_tilt_fine)
+        else (_byte(look.tilt or 0.0), 0)
+    )
     color = look.color
     for channel in profile.channels:
         index = fixture.address - 1 + channel.offset
@@ -96,9 +108,13 @@ def _render_fixture(
         elif channel.kind is ChannelKind.STROBE:
             frame[index] = encode_strobe(min(strobe_hz, safety.max_strobe_hz), channel.spans)
         elif channel.kind is ChannelKind.PAN and look.pan is not None:
-            frame[index] = _byte(look.pan)
+            frame[index] = pan_coarse
+        elif channel.kind is ChannelKind.PAN_FINE and look.pan is not None:
+            frame[index] = pan_fine
         elif channel.kind is ChannelKind.TILT and look.tilt is not None:
-            frame[index] = _byte(look.tilt)
+            frame[index] = tilt_coarse
+        elif channel.kind is ChannelKind.TILT_FINE and look.tilt is not None:
+            frame[index] = tilt_fine
         elif channel.kind is ChannelKind.SMOKE:
             frame[index] = 255 if look.smoke > 0 else 0
         elif channel.kind is ChannelKind.ZOOM:
@@ -134,3 +150,9 @@ def _clamp01(value: float) -> float:
 
 def _byte(value: float) -> int:
     return int(round(_clamp01(value) * 255))
+
+
+def _split16(value: float) -> tuple[int, int]:
+    """Encode a 0..1 fraction as big-endian 16-bit DMX (coarse, fine)."""
+    raw = int(round(_clamp01(value) * 65_535))
+    return (raw >> 8) & 0xFF, raw & 0xFF

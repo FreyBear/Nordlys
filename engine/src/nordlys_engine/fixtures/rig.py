@@ -85,7 +85,7 @@ class RigFixture:
     label: str
 
     def patched(self) -> PatchedFixture:
-        """The phase 3 patch row. Position stays on the rig, not in SQLite."""
+        """The phase 3 patch row, carrying spatial coordinates for the director."""
         return PatchedFixture(
             id=self.id,
             profile_key=self.profile_key,
@@ -95,6 +95,9 @@ class RigFixture:
             role=self.role,
             groups=self.groups,
             label=self.label,
+            x=self.placement.x,
+            y=self.placement.y,
+            z=self.placement.z,
         )
 
 

@@ -89,17 +89,30 @@ def _mode_channels(
     wheels: dict[str, tuple[WheelSlot, ...]],
     warnings: list[str],
 ) -> list[ChannelDef]:
-    fine: set[str] = set()
-    for spec in channels.values():
-        if isinstance(spec, dict):
-            aliases = spec.get("fineChannelAliases")
-            if isinstance(aliases, list):
-                fine.update(str(alias) for alias in aliases)
+    fine_kinds: dict[str, ChannelKind | None] = {}
+    for ch_name, spec in channels.items():
+        if not isinstance(spec, dict):
+            continue
+        aliases = spec.get("fineChannelAliases")
+        if not isinstance(aliases, list) or not aliases:
+            continue
+        coarse_kind, _, _, _ = _interpret(ch_name, spec, wheels)
+        mapped: ChannelKind | None = None
+        if coarse_kind is ChannelKind.PAN:
+            mapped = ChannelKind.PAN_FINE
+        elif coarse_kind is ChannelKind.TILT:
+            mapped = ChannelKind.TILT_FINE
+        for alias in aliases:
+            fine_kinds[str(alias)] = mapped
     parsed: list[ChannelDef] = []
     for index, raw_name in enumerate(order):
         name = str(raw_name)
-        if name in fine:
-            warnings.append(f"ignored fine channel {name}; phase 3 uses the coarse channel")
+        if name in fine_kinds:
+            mapped_fine = fine_kinds[name]
+            if mapped_fine is not None:
+                parsed.append(ChannelDef(index, mapped_fine))
+            else:
+                warnings.append(f"ignored fine channel {name}; only 16-bit pan/tilt is mapped")
             continue
         spec = channels.get(name)
         if not isinstance(spec, dict):
