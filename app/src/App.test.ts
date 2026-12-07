@@ -303,4 +303,18 @@ describe("App", () => {
     await tick();
     expect(screen.queryByRole("button", { name: "Smoke" })).toBeNull();
   });
+
+  it("sends an operator mark bookmark with note to the session log", async () => {
+    render(App);
+    await tick();
+    const socket = FakeSocket.instances[0];
+    socket.open();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Mark" }));
+    const note = screen.getByLabelText("Log note") as HTMLInputElement;
+    await fireEvent.input(note, { target: { value: "drop felt late" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save mark" }));
+    expect(socket.sent).toContain('{"command":"mark","note":"drop felt late"}');
+  });
 });

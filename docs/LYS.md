@@ -18,6 +18,10 @@ npm run dev
 
 Skallet er en DJ-konsoll med bryter mellom **Autopilot** og **Manuell DJ**, avtakbar 3D-visning (`Av` / `Dokket` / `Eget vindu ↗`), og de tolv DJ-lyskontrollene (Røyk skjules automatisk hvis riggen mangler røykmaskin).
 
+## Sesjonslogg og bokmerker under testing
+
+`--serve` skriver automatisk en kortfattet Markdown-sesjonslogg (`session-ÅÅÅÅ-MM-DD_TTMMSS.md`) i lokal `logs/`-mappe (utenfor git), med låtanalyse (BPM, toneart, funnede drops), fraser, scenebytter med årsak, DJ-knapper og feil – uten 40 Hz DMX-støy. Trykk **Mark / Merk** (eller hurtigtast `M`) i statuslinja for å sette et tidsstemplet bokmerke med valgfri kommentar rett inn i loggen. Bruk `--log-file <sti>` for egen fil eller `--no-log` for å slå av logging.
+
 Vil du ha nettbrett-siden, legg på en PIN. Den binder `127.0.0.1` til du sier noe annet:
 
 ```bash

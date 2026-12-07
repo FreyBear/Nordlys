@@ -75,6 +75,10 @@ export function levelCommand(level: string, direction = "up"): string {
   return JSON.stringify({ command: "level", level, direction });
 }
 
+export function markCommand(note = ""): string {
+  return JSON.stringify({ command: "mark", note });
+}
+
 export function formatPosition(ms: number): string {
   const safe = Number.isFinite(ms) && ms > 0 ? Math.floor(ms) : 0;
   const minutes = Math.floor(safe / 60_000);
@@ -104,6 +108,8 @@ export function eventSummary(event: TimelineEvent): string {
       return `to ${text(data.to_track)}`;
     case "state":
       return text(data.transport);
+    case "mark":
+      return `#${text(data.number)} ${text(data.note)}`.trim();
     default:
       return "";
   }

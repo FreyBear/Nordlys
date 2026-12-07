@@ -19,6 +19,7 @@ from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
 from nordlys_engine import __version__
+from nordlys_engine.api.session_log import SessionLogger
 from nordlys_engine.audio.player import Player, PlayerError
 from nordlys_engine.control.commands import parse_control
 from nordlys_engine.director.show import Show
@@ -74,6 +75,7 @@ async def start_server(
     show: Show | None = None,
     frame_hz: float | None = None,
     rig: RigSession | None = None,
+    session_log: SessionLogger | None = None,
 ) -> RunningServer:
     """Bind a WebSocket server. ``port`` 0 asks the OS for a free port."""
     if host != LOCALHOST:
@@ -82,13 +84,15 @@ async def start_server(
     def forward(event: Event) -> None:
         if osc is not None:
             osc.send(event)
+        if session_log is not None:
+            session_log.on_timeline_event(event)
 
     unsubscribe = player.bus.subscribe(forward)
     ready = asyncio.Event()
     holder: dict[str, Server] = {}
 
     async def run() -> None:
-        async with serve(_handler(player, show, rig), host, port) as server:
+        async with serve(_handler(player, show, rig, session_log), host, port) as server:
             holder["server"] = server
             ready.set()
             await server.serve_forever()
@@ -115,7 +119,9 @@ async def start_server(
         rate = TARGET_FRAME_HZ if frame_hz is None else frame_hz
         if rate <= 0:
             raise ValueError("frame_hz must be positive")
-        frames = asyncio.create_task(_show_frames(show, player, 1 / rate), name="nordlys-dmx-frame")
+        frames = asyncio.create_task(
+            _show_frames(show, player, 1 / rate, session_log), name="nordlys-dmx-frame"
+        )
     return RunningServer(
         host=host,
         port=bound_port,
@@ -149,7 +155,10 @@ def status_event(player: Player) -> Event:
 
 
 def _handler(
-    player: Player, show: Show | None, rig: RigSession | None = None
+    player: Player,
+    show: Show | None,
+    rig: RigSession | None = None,
+    session_log: SessionLogger | None = None,
 ) -> Callable[[ServerConnection], Awaitable[None]]:
     async def handler(websocket: ServerConnection) -> None:
         loop = asyncio.get_running_loop()
@@ -184,7 +193,7 @@ def _handler(
             sender = asyncio.create_task(_send_queued(websocket, queue))
             async for raw in websocket:
                 text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
-                await _command(websocket, player, show, rig, owner, text)
+                await _command(websocket, player, show, rig, session_log, owner, text)
         except ConnectionClosed:
             logger.debug("websocket client disconnected")
         finally:
@@ -217,6 +226,7 @@ async def _command(
     player: Player,
     show: Show | None,
     rig: RigSession | None,
+    session_log: SessionLogger | None,
     owner: str,
     text: str,
 ) -> None:
@@ -239,6 +249,8 @@ async def _command(
             if isinstance(position, bool) or not isinstance(position, int):
                 raise PlayerError("position_ms must be an integer")
             player.seek(position)
+            if session_log is not None:
+                session_log.log_action(position, "SEEK", f"to `{position}` ms")
         elif command == "load":
             track_id = message.get("track_id")
             if not isinstance(track_id, str) or not track_id:
@@ -246,6 +258,36 @@ async def _command(
             player.load_track(track_id)
         elif command == "go_next":
             player.go_to_next_now()
+            if session_log is not None:
+                session_log.log_action(player.position_ms, "GO_NEXT", "requested next track")
+        elif command == "mark":
+            note = message.get("note")
+            if note is not None and not isinstance(note, str):
+                raise PlayerError("note must be a string")
+            clean_note = (note or "").strip()
+            mark_num = 0
+            if session_log is not None:
+                mark_num = session_log.mark(
+                    player.position_ms,
+                    clean_note,
+                    transport=player.transport,
+                    track_id=player.track_id,
+                    music=show.director.music if show is not None else None,
+                    decision=show.last if show is not None else None,
+                    strobe_hz=show.safety.max_strobe_hz if show is not None else 10.0,
+                )
+            await websocket.send(
+                _dumps(
+                    make_event(
+                        "mark",
+                        t_ms=player.position_ms,
+                        plan_version=player.plan_version,
+                        track_id=player.track_id,
+                        horizon_ms=0,
+                        data={"number": mark_num, "note": clean_note},
+                    )
+                )
+            )
         elif command == "level":
             level = message.get("level")
             if not isinstance(level, str):
@@ -265,6 +307,8 @@ async def _command(
                 genre=genre if isinstance(genre, str) else None,
                 track_id=track_id if isinstance(track_id, str) else None,
             )
+            if session_log is not None:
+                session_log.log_action(player.position_ms, "LEVEL", f"selector `{level}`")
         elif command == "control":
             if show is None:
                 raise PlayerError("no show is running")
@@ -277,6 +321,19 @@ async def _command(
             except ValueError as exc:
                 raise PlayerError(str(exc)) from exc
             show.render(player.position_ms)
+            if session_log is not None and error is None:
+                detail = (
+                    f"active={control.active}"
+                    if control.active is not None
+                    else f"value={control.value}"
+                    if control.value is not None
+                    else f"preset={control.preset}"
+                    if control.preset is not None
+                    else "triggered"
+                )
+                session_log.log_control(
+                    player.position_ms, control.name, detail, active=control.active
+                )
             if error is not None:
                 raise PlayerError(error)
             await websocket.send(_dumps(_control_event(player, show)))
@@ -289,6 +346,8 @@ async def _command(
                 raise PlayerError(str(exc)) from exc
             if show is not None and command != "rig_export":
                 show.replace_patch(rig.patched())
+            if session_log is not None:
+                session_log.log_action(player.position_ms, "RIG", f"`{command}`")
             if extra is not None:
                 await websocket.send(_dumps(extra))
         else:
@@ -318,10 +377,18 @@ async def _clock_ticks(player: Player, tick_s: float) -> None:
         player.publish_clock()
 
 
-async def _show_frames(show: Show, player: Player, frame_s: float) -> None:
+async def _show_frames(
+    show: Show,
+    player: Player,
+    frame_s: float,
+    session_log: SessionLogger | None = None,
+) -> None:
     while True:
         await asyncio.sleep(frame_s)
-        show.render(player.position_ms)
+        pos = player.position_ms
+        show.render(pos)
+        if session_log is not None:
+            session_log.on_scene(pos, show.last)
 
 
 def _preview_event(frame: PreviewFrame) -> Event:

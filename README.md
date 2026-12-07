@@ -54,7 +54,7 @@ python -m pip install -e "./engine[dev,audio]"
 python -m nordlys_engine --serve --play "/sti/til/musikk" --output preview
 ```
 
-`--play` analyserer nye filer (og cacher dem i `library.sqlite`), laster demoriggen automatisk ved `--output preview` når ingen `--rig`/`--patch` er oppgitt, og spiller ekte stereo lyd via `miniaudio`. `--demo` lager en syntetisk WAV i stedet. sACN og Art-Net skrus på med `--output sacn` eller `--output artnet`, og peker på `127.0.0.1` til du ber om noe annet. DJ-knappene og strobe-grensen står i [docs/LYS.md](docs/LYS.md). Deretter, i `app/`:
+`--play` analyserer nye filer (og cacher dem i `library.sqlite`), laster demoriggen automatisk ved `--output preview` når ingen `--rig`/`--patch` er oppgitt, og spiller ekte stereo lyd via `miniaudio`. `--demo` lager en syntetisk WAV i stedet. Hver `--serve`-kjøring skriver automatisk en lesbar Markdown-sesjonslogg i appens lokale `logs/`-mappe (stien skrives ut ved oppstart; bruk `--log-file` eller `--no-log` ved behov). Under testing kan du trykke **Mark / Merk** (hurtigtast `M`) i skallet for å bokmerke øyeblikk med låttid, takt, aktiv scene og en valgfri kommentar. sACN og Art-Net skrus på med `--output sacn` eller `--output artnet`, og peker på `127.0.0.1` til du ber om noe annet. DJ-knappene og strobe-grensen står i [docs/LYS.md](docs/LYS.md). Deretter, i `app/`:
 
 ```bash
 npm run dev

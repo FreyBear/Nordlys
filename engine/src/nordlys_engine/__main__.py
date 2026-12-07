@@ -18,6 +18,7 @@ from nordlys_engine.analysis.constants import ANALYSIS_VERSION
 from nordlys_engine.analysis.demo_audio import write_demo_wav
 from nordlys_engine.analysis.pipeline import analyze_path
 from nordlys_engine.api.server import LOCALHOST, start_server
+from nordlys_engine.api.session_log import SessionLogger, default_log_path
 from nordlys_engine.audio.backend import open_backend
 from nordlys_engine.audio.player import Player
 from nordlys_engine.control.remote import start_remote
@@ -73,6 +74,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--library", type=Path)
     parser.add_argument("--track-id")
     parser.add_argument("--horizon-bars", type=int, default=DEFAULT_HORIZON_BARS)
+    parser.add_argument("--log-file", type=Path, help="write Markdown test session log to path")
+    parser.add_argument("--no-log", action="store_true", help="disable session log file")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -111,6 +114,10 @@ async def _serve(args: argparse.Namespace) -> None:
     patch_store: PatchStore | None = None
     output = _open_output(args)
     show: Show | None = None
+    session_log: SessionLogger | None = None
+    if not args.no_log:
+        log_path = args.log_file or default_log_path(user_data_dir() / "logs")
+        session_log = SessionLogger(log_path)
     try:
         use_demo_rig = (
             args.patch is None
@@ -134,6 +141,14 @@ async def _serve(args: argparse.Namespace) -> None:
         if isinstance(output, KeeperClient) and patched:
             output.send_config(plan_to_json(plans_from_patch(patched, planner.library)))
         show.attach(player.bus)
+        if session_log is not None:
+            session_log.write_header(
+                version=__version__,
+                backend=player.backend_name,
+                output=args.output,
+                strobe_hz=args.strobe_hz,
+                fixtures=patched,
+            )
         if args.demo:
             wav_path = library.parent / "demo.wav"
             write_demo_wav(wav_path)
@@ -143,6 +158,8 @@ async def _serve(args: argparse.Namespace) -> None:
                 feature_backend="numpy",
                 beat_backend="autocorr",
             )
+            if session_log is not None:
+                session_log.log_track(outcome.document, "demo.wav")
             player.load_track(str(outcome.document["content_sha256"]))
             logger.info(
                 "demo track %s version %s",
@@ -150,13 +167,22 @@ async def _serve(args: argparse.Namespace) -> None:
                 ANALYSIS_VERSION,
             )
         elif args.play is not None:
-            first_sha = _load_play_target(args.play, store)
+            first_sha = _load_play_target(args.play, store, session_log)
             player.load_track(first_sha)
         elif args.track_id is not None:
             player.load_track(args.track_id)
+        if session_log is not None:
+            session_log.start_timeline()
+            logger.info("session log: %s", session_log.path)
         osc = None if args.no_osc else OscOutput(args.osc_host, args.osc_port)
         server = await start_server(
-            player, host=args.host, port=args.port, osc=osc, show=show, rig=planner
+            player,
+            host=args.host,
+            port=args.port,
+            osc=osc,
+            show=show,
+            rig=planner,
+            session_log=session_log,
         )
         remote = None
         if args.remote_pin:
@@ -189,9 +215,13 @@ async def _serve(args: argparse.Namespace) -> None:
         store.close()
         if patch_store is not None:
             patch_store.close()
+        if session_log is not None:
+            session_log.close()
 
 
-def _load_play_target(target: Path, store: LibraryStore) -> str:
+def _load_play_target(
+    target: Path, store: LibraryStore, session_log: SessionLogger | None = None
+) -> str:
     """Analyse one audio file or folder into ``store`` and return the first track's SHA-256."""
     if target.is_dir():
         files = sorted(
@@ -212,6 +242,8 @@ def _load_play_target(target: Path, store: LibraryStore) -> str:
         camelot = key.get("camelot") if isinstance(key, dict) else "-"
         status = "cached" if outcome.skipped else "analysed"
         logger.info("%s %s (BPM=%s, key=%s, sha=%s)", status, path.name, bpm, camelot, sha[:10])
+        if session_log is not None:
+            session_log.log_track(outcome.document, path.name)
         if first_sha is None:
             first_sha = sha
     assert first_sha is not None

@@ -8,6 +8,7 @@
     formatPosition,
     goNextCommand,
     levelCommand,
+    markCommand,
     pauseCommand,
     playCommand,
     seekCommand,
@@ -52,6 +53,9 @@
   let eqB = $state({ hi: 50, mid: 50, low: 50 });
   let volA = $state(100);
   let volB = $state(85);
+  let markOpen = $state(false);
+  let markNote = $state("");
+  let lastMarkedAt = $state("");
 
   const selected = $derived(rig?.fixtures.find((fixture) => fixture.id === selectedId) ?? null);
   const positionLabel = $derived(formatPosition(monitor.positionMs));
@@ -122,6 +126,35 @@
     send(levelCommand(next));
   }
 
+  function submitMark(): void {
+    send(markCommand(markNote.trim()));
+    lastMarkedAt = positionLabel;
+    markNote = "";
+    markOpen = false;
+  }
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (!connected || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const target = event.target;
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement
+    ) {
+      return;
+    }
+    if (event.key === "m" || event.key === "M") {
+      event.preventDefault();
+      if (markOpen) {
+        submitMark();
+      } else {
+        markOpen = true;
+      }
+    }
+  }
+
   function moveFixture(id: number, x: number, y: number, z: number): void {
     if (rig === null) {
       send(rigUpdate(id, { x, y, z }));
@@ -143,6 +176,8 @@
     return `${event.type}-${event.t_ms}-${extra}`;
   }
 </script>
+
+<svelte:window onkeydown={onKeydown} />
 
 <div class="booth">
   {#if stageMode === "docked"}
@@ -193,9 +228,43 @@
     {#if latestEvent !== null}
       <span class="latest-beat mono">{eventSummary(latestEvent)}</span>
     {/if}
-    <button type="button" class="mini-btn" onclick={reconnect} disabled={monitor.connection === "connecting"}>
-      {$_("show.reconnect")}
-    </button>
+    <div class="strip-actions">
+      {#if markOpen}
+        <form
+          class="mark-form"
+          onsubmit={(event) => {
+            event.preventDefault();
+            submitMark();
+          }}
+        >
+          <input
+            aria-label={$_("show.markNote")}
+            placeholder={$_("show.markPlaceholder")}
+            bind:value={markNote}
+            onkeydown={(event) => {
+              if (event.key === "Escape") {
+                markOpen = false;
+              }
+            }}
+          />
+          <button type="submit" class="mini-btn nl-btn-amber">{$_("show.markSave")}</button>
+        </form>
+      {:else}
+        <button
+          type="button"
+          class="mini-btn"
+          disabled={!connected}
+          title={$_("show.markHint")}
+          onclick={() => (markOpen = true)}
+        >{$_("show.mark")}</button>
+      {/if}
+      {#if lastMarkedAt}
+        <span class="marked-pill mono">{$_("show.markedAt", { values: { time: lastMarkedAt } })}</span>
+      {/if}
+      <button type="button" class="mini-btn" onclick={reconnect} disabled={monitor.connection === "connecting"}>
+        {$_("show.reconnect")}
+      </button>
+    </div>
   </div>
 
   {#if monitor.lastError}
@@ -566,6 +635,30 @@
   .mini-btn {
     padding: 0.22rem 0.55rem;
     font-size: 0.78rem;
+  }
+
+  .strip-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .mark-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .mark-form input {
+    padding: 0.2rem 0.45rem;
+    font-size: 0.78rem;
+    width: 14rem;
+  }
+
+  .marked-pill {
+    font-size: 0.75rem;
+    color: #fcd34d;
   }
 
   .error {
