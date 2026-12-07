@@ -38,7 +38,7 @@ Programmet MÅ gi lesbare advarsler/forslag, minst:
 Hver tilbakemelding BØR ha alvorlighet (info/advarsel/feil) og en foreslått handling. Poengsum for rigg er KAN.
 
 ### 1.4 Forhåndsvisning
-- M1.7 MÅ ha 3D-forhåndsvisning av lysshowet uten koblede lamper (simulert stråle/farge/intensitet), drevet av samme DMX-data som sendes ut.
+- M1.7 MÅ ha 3D-forhåndsvisning av lysshowet uten koblede lamper (simulert stråle/farge/intensitet), drevet av samme DMX-data som sendes ut. Under live avspilling MÅ 3D-visningen kunne slås av, dokkes i hovedvinduet eller åpnes i et eget vindu (f.eks. på sekundærskjerm eller projektor), jf. ADR-036.
 - M1.8 BØR kunne kjøre forhåndsvisning mot en testlåt/analysert låt uten lydutgang til lamper.
 
 ### 1.5 Formater og bibliotek
@@ -96,7 +96,7 @@ Hver tilbakemelding BØR ha alvorlighet (info/advarsel/feil) og en foreslått ha
   3. **Utforskende (Exploratory):** litt overraskende valg, men musikalsk overgang.
   4. **Manuell (Manual):** DJ velger låt; spilleren tar bare overgangen.
 - M4.6 Spilleren MÅ publisere hendelser til tidslinjen (modul 5), også for **neste** låt og under overganger.
-- M4.7 BØR ha enkel "prelytt"/kø-visning; full DJ-grensesnitt med jogghjul er utenfor omfang.
+- M4.7 MÅ støtte to arbeidsmoduser i DJ-grensesnittet (ADR-036): **Autopilot** (motoren håndterer valg av neste låt, overganger og lys automatisk) og **Manuell DJ-modus** (to klassiske dekk med jogghjul, tempofader, 3-bånds EQ-mikser, crossfader, parallelle bølgeformer og hot cues fra analysen). BØR også ha enkel kø- og prelyttvisning.
 - M4.8 Støttet kilde er egne filer. **Valgfri senere modus:** Spotify/loopback med live-analyse (uten framtidsblikk). Spotifys Audio Analysis er stengt for nye apper siden 27. nov. 2024.
 
 ## 5. Modul 5: Hendelsestidslinje (kjernen)

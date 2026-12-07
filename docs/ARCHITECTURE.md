@@ -109,8 +109,9 @@ Se pkt. 4 og [TIDSLINJE.md](TIDSLINJE.md). In-process pub/sub, pluss OSC (`pytho
 
 ## 3. Frontend (shell)
 
-- Tauri (Rust) + web-UI i Svelte 5 og TypeScript (strict), med Vite. Se ADR-015.
-- 3D-planlegger og live simulator med **Three.js** 0.187 (ADR-032). `OrbitControls` og `TransformControls` fra samme pakke styrer blikk og flytting. Simulatoren tegner stråler, farger, bevegelse og strobe fra samme DMX-utgang som sendes til lampene, slik at et show kan prøves med musikk uten maskinvare (SPEC M1.12). Uten motor tegnes demoriggen med et rolig bilde (ADR-035). Mangler WebGL, vises en tekst. Tekstene er engelsk som standard og norsk bokmål via `svelte-i18n` (ADR-033). Skallet har fanene Show, Rigg, Bibliotek og Innstillinger.
+- Tauri (Rust) + web-UI i Svelte 5 og TypeScript (strict), med Vite og et gjennomgående mørkt designspråk («Aurora Booth», `app/src/theme.css`). Se ADR-015 og ADR-036.
+- DJ-konsollen (hovedfanen) har bryter mellom **Autopilot** og **Manuell DJ-modus** (to dekk med jogghjul, 3-bånds EQ-mikser, crossfader og parallelle bølgeformer) samt en kompakt 12-kontrolls DJ-lyslinje. Røyk-knappen vises bare når riggen har en røykmaskin.
+- 3D-planlegger og live simulator med **Three.js** 0.187 (ADR-032). `OrbitControls` og `TransformControls` fra samme pakke styrer blikk og flytting. Simulatoren tegner stråler, farger, bevegelse og strobe fra samme DMX-utgang som sendes til lampene, slik at et show kan prøves med musikk uten maskinvare (SPEC M1.12). I DJ-visningen er 3D-forhåndsvisningen av som standard, og kan dokkes inn eller åpnes i et eget vindu (`?window=stage`) som speiler rigg og DMX-rammer (ADR-036). Uten motor tegnes demoriggen med et rolig bilde (ADR-035). Mangler WebGL, vises en tekst. Tekstene er engelsk som standard og norsk bokmål via `svelte-i18n` (ADR-033). Skallet har fanene Show, Rigg, Bibliotek og Innstillinger.
 - To UI-moduser: **Operator** (få kontroller) og **Technician** (bak passord).
 - Web-remote: lettvekts side servert av engine for nettbrett/mobil.
 
