@@ -230,4 +230,77 @@ describe("App", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
     expect(FakeSocket.instances.at(-1)?.url).toBe("ws://127.0.0.1:9001");
   });
+
+  it("switches between Autopilot and Manual DJ decks and toggles docked or pop-out 3D stage", async () => {
+    const openSpy = vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn() } as unknown as Window);
+    render(App);
+    await tick();
+
+    // 3D preview is off by default in the DJ Booth (no WebGL fallback shown on Show tab).
+    expect(screen.queryByText(/no WebGL/)).toBeNull();
+
+    // Switch to Manual DJ mode: dual decks, jog wheels, 3-band mixer and crossfader appear.
+    await fireEvent.click(screen.getByRole("button", { name: "Manual DJ" }));
+    expect(screen.getByLabelText("DECK A")).toBeTruthy();
+    expect(screen.getByLabelText("DECK B")).toBeTruthy();
+    expect(screen.getByLabelText("Crossfader")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Play B" })).toBeTruthy();
+
+    // Docked 3D mounts StageView inside the DJ Booth.
+    await fireEvent.click(screen.getByRole("button", { name: "Docked" }));
+    expect(screen.getByText(/no WebGL/)).toBeTruthy();
+
+    // Pop-out opens the dedicated ?window=stage URL.
+    await fireEvent.click(screen.getAllByRole("button", { name: "Window ↗" })[0]);
+    expect(openSpy).toHaveBeenCalled();
+    expect(openSpy.mock.calls[0]?.[0]).toContain("window=stage");
+    openSpy.mockRestore();
+  });
+
+  it("hides the Smoke button when the patched rig has no smoke fixture", async () => {
+    render(App);
+    await tick();
+    expect(screen.getByRole("button", { name: "Smoke" })).toBeTruthy();
+
+    const socket = FakeSocket.instances[0];
+    socket.open();
+    socket.receive({
+      schema: "rig/0.1",
+      type: "snapshot",
+      t_ms: 0,
+      data: {
+        name: "No Smoke",
+        venue: { name: "Room", width: 8, depth: 6, height: 4, audience_depth: 6 },
+        fixtures: [
+          {
+            id: 1,
+            profile_key: "nordlys/rgb",
+            universe: 1,
+            address: 1,
+            role: "front",
+            role_source: "auto",
+            role_code: "color_front",
+            role_params: { y: 1, at: 2 },
+            role_reason: "front",
+            placement: { x: 0, y: 1, z: 3, hanging: true },
+            label: "Par 1",
+          },
+        ],
+        library: [
+          {
+            key: "nordlys/rgb",
+            name: "RGB par",
+            manufacturer: "Nordlys",
+            fixture_class: "par",
+            mode: "4ch",
+            source: "builtin",
+            channels: [{ offset: 0, kind: "intensity" }],
+          },
+        ],
+        warnings: [],
+      },
+    });
+    await tick();
+    expect(screen.queryByRole("button", { name: "Smoke" })).toBeNull();
+  });
 });

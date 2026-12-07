@@ -38,42 +38,65 @@
   }
 </script>
 
-<section class="settings">
+<section class="settings nl-panel">
   <h2>{$_("settings.title")}</h2>
-  <label>
-    {$_("settings.language")}
+  <label class="row nl-inset">
+    <span>{$_("settings.language")}</span>
     <select value={current} onchange={onLanguage}>
       <option value="en">{$_("settings.english")}</option>
       <option value="nb">{$_("settings.norwegian")}</option>
     </select>
   </label>
-  <p>{$_("settings.note")}</p>
-  <label>
-    {$_("settings.address")}
-    <input value={shown} spellcheck="false" oninput={onUrl} />
+  <p class="muted">{$_("settings.note")}</p>
+  <label class="row nl-inset">
+    <span>{$_("settings.address")}</span>
+    <input class="mono" value={shown} spellcheck="false" oninput={onUrl} />
   </label>
-  <button type="button" disabled={shown.trim() === ""} onclick={reconnect}>{$_("settings.reconnect")}</button>
-  <p>{$_("settings.engineNote")}</p>
+  <button type="button" class="nl-btn-cyan" disabled={shown.trim() === ""} onclick={reconnect}>{$_("settings.reconnect")}</button>
+  <p class="muted">{$_("settings.engineNote")}</p>
 </section>
 
 <style>
   .settings {
-    max-width: 40rem;
+    max-width: 44rem;
+    padding: 1rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
   }
 
-  label {
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .row {
     display: flex;
     gap: 0.75rem;
     align-items: center;
-    margin: 1rem 0 0.4rem;
+    justify-content: space-between;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.85rem;
   }
 
   input {
     flex: 1;
-    padding: 0.35rem 0.5rem;
+    max-width: 24rem;
+    padding: 0.35rem 0.55rem;
   }
 
   select {
     font: inherit;
+    padding: 0.3rem 0.55rem;
+  }
+
+  button {
+    align-self: flex-start;
+  }
+
+  .muted {
+    margin: 0;
+    color: var(--nl-muted);
+    font-size: 0.82rem;
   }
 </style>

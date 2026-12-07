@@ -221,9 +221,17 @@
 <style>
   .planner {
     display: grid;
-    grid-template-columns: minmax(14rem, 18rem) minmax(16rem, 1fr) minmax(14rem, 18rem);
-    gap: 1rem;
+    grid-template-columns: minmax(14rem, 18rem) minmax(16rem, 1fr) minmax(15rem, 19rem);
+    gap: 0.85rem;
     align-items: start;
+  }
+
+  .planner > section {
+    background: var(--nl-surface);
+    border: 1px solid var(--nl-border);
+    border-radius: var(--nl-radius-lg);
+    padding: 0.85rem;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
 
   ul {
@@ -234,17 +242,19 @@
 
   li {
     display: grid;
-    gap: 0.15rem;
-    margin-bottom: 0.6rem;
+    gap: 0.2rem;
+    margin-bottom: 0.55rem;
   }
 
   button.selected {
-    outline: 2px solid currentColor;
+    background: rgba(34, 211, 238, 0.16);
+    border-color: rgba(34, 211, 238, 0.55);
+    color: #cffafe;
   }
 
   .meta {
-    color: color-mix(in srgb, CanvasText 65%, transparent);
-    font-size: 0.85rem;
+    color: var(--nl-muted);
+    font-size: 0.82rem;
   }
 
   label,

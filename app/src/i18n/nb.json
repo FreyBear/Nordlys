@@ -1,11 +1,50 @@
 {
   "nav": {
     "label": "Deler",
-    "tagline": "Show, rigg, bibliotek",
+    "tagline": "DJ + Smart DMX",
     "show": "Lys",
     "rig": "Rigg",
     "library": "Bibliotek",
     "settings": "Innstillinger"
+  },
+  "mode": {
+    "operator": "Operatør",
+    "technician": "Tekniker"
+  },
+  "stage": {
+    "selector": "3D-visningsmodus",
+    "off": "Av",
+    "docked": "Dokket",
+    "popout": "Eget vindu ↗",
+    "windowTitle": "3D-scenevisning",
+    "demoLook": "Demorigg",
+    "live": "Live DMX",
+    "demo": "Demo",
+    "offline": "Frakoblet"
+  },
+  "dj": {
+    "modeSwitch": "DJ-modus",
+    "autopilot": "Autopilot",
+    "manualDj": "Manuell DJ",
+    "autopilotLabel": "Autopilot-spiller",
+    "autopilotBadge": "AUTOPILOT AKTIV",
+    "manualLabel": "Manuell to-dekks konsoll",
+    "noTrackShort": "Ingen låt lastet",
+    "dropIn": "DROP OM {bars} TAKTER",
+    "waveformLabel": "Parallelle bølgeformer",
+    "colors": "Fargevalg",
+    "pitchA": "Dekk A tempo",
+    "pitchB": "Dekk B tempo",
+    "tempo": "Tempo",
+    "mixer": "Mikser · 3-bånds EQ",
+    "crossfader": "Crossfader",
+    "playB": "Spill B",
+    "pauseB": "Pause B",
+    "deckBNote": "Dekk B laster neste planlagte låt. Manuell styring av lyd på dekk B kobles til motoren i neste steg.",
+    "directorSummary": "Lysregissør",
+    "activeScene": "Aktiv scene",
+    "failsafe": "Failsafe-keeper",
+    "openStageDocked": "Vis 3D-scene"
   },
   "hint": {
     "body": "Dette er et demorom: scene, truss, wash, moving heads og en strobe. Dra i bildet for å se deg rundt, rull for å zoome, og dra med høyre knapp for å panorere. Klikk en lampe og dra pilene for å flytte den, eller skriv meterne. Rigg har patch og advarsler.",

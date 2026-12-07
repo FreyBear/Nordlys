@@ -1,0 +1,185 @@
+/**
+ * Nordlys "Aurora Booth" design language (ADR-036).
+ * Dark-booth surface hierarchy + strictly semantic accent colors.
+ */
+
+:root {
+  color-scheme: dark;
+  --nl-void: #070a10;
+  --nl-base: #0d121c;
+  --nl-surface: #141b28;
+  --nl-elevated: #1b2435;
+  --nl-hover: #233047;
+  --nl-border: rgba(148, 163, 184, 0.14);
+  --nl-border-strong: rgba(148, 163, 184, 0.28);
+  --nl-text: #eef2f9;
+  --nl-muted: #93a1ba;
+  --nl-dim: #73829e;
+  --nl-cyan: #22d3ee;
+  --nl-teal: #2dd4bf;
+  --nl-violet: #a855f7;
+  --nl-amber: #f59e0b;
+  --nl-emerald: #10b981;
+  --nl-red: #ef4444;
+  --nl-radius-sm: 0.45rem;
+  --nl-radius-md: 0.65rem;
+  --nl-radius-lg: 0.85rem;
+  --nl-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --nl-font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+
+  font-family: var(--nl-font-sans);
+  line-height: 1.45;
+  background: var(--nl-void);
+  color: var(--nl-text);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--nl-void);
+  color: var(--nl-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: var(--nl-text);
+  background: var(--nl-elevated);
+  border: 1px solid var(--nl-border);
+  border-radius: var(--nl-radius-sm);
+}
+
+button {
+  padding: 0.4rem 0.72rem;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 80ms ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--nl-hover);
+  border-color: var(--nl-border-strong);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button:disabled {
+  opacity: 0.44;
+  cursor: default;
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--nl-cyan);
+  outline-offset: 1px;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--nl-text);
+}
+
+.mono {
+  font-family: var(--nl-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.nl-panel {
+  background: var(--nl-surface);
+  border: 1px solid var(--nl-border);
+  border-radius: var(--nl-radius-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.nl-inset {
+  background: var(--nl-base);
+  border: 1px solid var(--nl-border);
+  border-radius: var(--nl-radius-md);
+}
+
+.nl-btn-cyan {
+  background: linear-gradient(180deg, rgba(34, 211, 238, 0.24), rgba(34, 211, 238, 0.1));
+  border-color: rgba(34, 211, 238, 0.58);
+  color: #cffafe;
+  box-shadow:
+    0 0 16px rgba(34, 211, 238, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.nl-btn-violet {
+  background: linear-gradient(180deg, rgba(168, 85, 247, 0.26), rgba(168, 85, 247, 0.12));
+  border-color: rgba(168, 85, 247, 0.62);
+  color: #f3e8ff;
+  box-shadow:
+    0 0 16px rgba(168, 85, 247, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.nl-btn-emerald {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.24), rgba(16, 185, 129, 0.1));
+  border-color: rgba(16, 185, 129, 0.58);
+  color: #d1fae5;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.14);
+}
+
+.nl-btn-amber {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.25), rgba(245, 158, 11, 0.1));
+  border-color: rgba(245, 158, 11, 0.6);
+  color: #fef3c7;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.16);
+}
+
+.nl-btn-red {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.3), rgba(239, 68, 68, 0.14));
+  border-color: rgba(239, 68, 68, 0.72);
+  color: #fee2e2;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.25);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 7px;
+  border-radius: 999px;
+  background: #090d15;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  padding: 0;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #f8fafc, #cbd5e1);
+  border: 1px solid rgba(15, 23, 42, 0.7);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #f8fafc, #cbd5e1);
+  border: 1px solid rgba(15, 23, 42, 0.7);
+  cursor: pointer;
+}

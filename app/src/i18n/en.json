@@ -1,11 +1,50 @@
 {
   "nav": {
     "label": "Sections",
-    "tagline": "Show, rig, library",
+    "tagline": "DJ + Smart DMX",
     "show": "Show",
     "rig": "Rig",
     "library": "Library",
     "settings": "Settings"
+  },
+  "mode": {
+    "operator": "Operator",
+    "technician": "Technician"
+  },
+  "stage": {
+    "selector": "3D preview mode",
+    "off": "Off",
+    "docked": "Docked",
+    "popout": "Window ↗",
+    "windowTitle": "3D Stage Preview",
+    "demoLook": "Demo rig",
+    "live": "Live DMX",
+    "demo": "Demo",
+    "offline": "Offline"
+  },
+  "dj": {
+    "modeSwitch": "DJ mode",
+    "autopilot": "Autopilot",
+    "manualDj": "Manual DJ",
+    "autopilotLabel": "Autopilot deck",
+    "autopilotBadge": "AUTOPILOT ACTIVE",
+    "manualLabel": "Manual two-deck console",
+    "noTrackShort": "No track loaded",
+    "dropIn": "DROP IN {bars} BARS",
+    "waveformLabel": "Parallel deck waveforms",
+    "colors": "Color presets",
+    "pitchA": "Deck A tempo",
+    "pitchB": "Deck B tempo",
+    "tempo": "Tempo",
+    "mixer": "Mixer · 3-Band EQ",
+    "crossfader": "Crossfader",
+    "playB": "Play B",
+    "pauseB": "Pause B",
+    "deckBNote": "Deck B loads the next planned track. Manual multi-deck audio commands connect in the next engine step.",
+    "directorSummary": "Light Director",
+    "activeScene": "Active scene",
+    "failsafe": "Failsafe keeper",
+    "openStageDocked": "Show 3D Stage"
   },
   "hint": {
     "body": "This is a demo room: a stage, a truss, washes, moving heads and a strobe. Drag in the picture to look around, scroll to zoom, and right-drag to pan. Click a fixture and drag the arrows to move it, or type the metres. Rig holds the patch and the warnings.",
