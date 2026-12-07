@@ -10,13 +10,13 @@ Med miljøet aktivt, fra rotkatalogen:
 python -m nordlys_engine --serve --demo --backend null --output preview
 ```
 
-`--demo` analyserer en syntetisk WAV og laster den. `--output preview` legger DMX-rammene på WebSocket som `preview/0.1`, etter sikkerhetsporten. I `app/`:
+`--demo` analyserer en syntetisk WAV og laster den. Med `--play "<fil-eller-mappe>"` (og ekstra `audio` / `miniaudio`) kan du i stedet spille dine egne MP3/FLAC/WAV/OGG-filer med ekte stereo lyd i høyttalerne og lys i takt. `--output preview` legger DMX-rammene på WebSocket som `preview/0.1`, etter sikkerhetsporten, og laster automatisk demoriggen hvis verken `--rig` eller `--patch` er oppgitt. I `app/`:
 
 ```bash
 npm run dev
 ```
 
-Skallet har transport, tidslinje og de tolv DJ-kontrollene.
+Skallet er en DJ-konsoll med bryter mellom **Autopilot** og **Manuell DJ**, avtakbar 3D-visning (`Av` / `Dokket` / `Eget vindu ↗`), og de tolv DJ-lyskontrollene (Røyk skjules automatisk hvis riggen mangler røykmaskin).
 
 Vil du ha nettbrett-siden, legg på en PIN. Den binder `127.0.0.1` til du sier noe annet:
 
@@ -45,7 +45,11 @@ Standard tak er 10 blink i sekundet. I UI-et kan du velge 3 Hz for et følsomt p
 
 Uten `--patch` bruker `--demo` en liten innebygd rigg (RGB, moving heads, dimmer, røyk). En lagret patch er en SQLite-fil, `patch.sqlite`, med univers, startadresse, lampetype og rolle. Den leses med `--patch`.
 
-Lamper kan leses fra Open Fixture Library-JSON og fra GDTF. OFL-korpuset følger ikke med. Ukjente kanaltyper hoppes over og nevnes som advarsel.
+Lamper kan leses fra Open Fixture Library-JSON og fra GDTF, inkludert 16-bit `pan_fine`/`tilt_fine` (ADR-037). OFL-korpuset følger ikke med. Ukjente kanaltyper hoppes over og nevnes som advarsel.
+
+## Scener og roller
+
+Regissøren har 12 automatiske scener pluss build-up, drop-smell og blackout, og kompilerer lagvis per rolle (`front`, `wash`/`floor`, `side`/`back`, `effect`, `strobe`/`blinder`, `audience`) med romlig venstre/høyre-symmetri og seks bevegelsesfigurer for moving heads (`still`, `sweep`, `figure8`, `circle`, `fan`, `tilt_wave`). Se ADR-037.
 
 ## DJ-kontrollene
 
@@ -73,13 +77,13 @@ Keeperen hjelper ikke hvis den også dør, eller hvis lampen aldri fikk en strø
 
 Forhåndsvisningen i skallet følger motoren og forsvinner med den. Nettverkslyset gjør ikke det.
 
-## 3D-planlegger
+## 3D-planlegger og dansegulv
 
-Show er startsiden. Der står rommet, avspillingen og DJ-knappene. Rigg har lampebibliotek, patch, roller og advarsler. Bibliotek sier fra at musikken ligger på disk til motoren er tilkoblet. Innstillinger har språk og motoradresse.
+Show (DJ-konsollen) er startsiden, med bryter mellom **Autopilot** og **Manuell DJ** og kompakt 12-kontrolls lyslinje. 3D-visningen er av som standard under live DJ-ing, men kan dokkes inn (`Dokket`) eller åpnes i et eget vindu (`Eget vindu ↗` / `?window=stage`) for planlegging eller sekundærskjerm/projektor (ADR-036). Rigg-fanen har alltid hele 3D-planleggeren med lampebibliotek, patch, roller, advarsler og ett-klikks **Plasser automatisk**.
 
-Rommet tegnes med en gang, også når motoren ikke kjører. Det er demoriggen: scenegulv, fronttruss med wash, par og strobe, moving heads, sider, huslys og røyk. Dra for å se deg rundt, rull for å zoome, og dra med høyre knapp for å panorere. Klikk en lampe og dra pilene, eller skriv meter. Mangler WebGL, står det en tekst i stedet for et tomt felt.
+3D-rommet viser et fritt, mørkt **dansegulv** og et **DJ-bord** uten påtvungne stativer eller trosser. Lysstrålene tegnes med volumetriske shadere, myke lysflekker på gulvet, glødende linser og røyktåke når røykmaskinen er aktiv. Når du drar en lampe i 3D, orienteres den automatisk (lamper nær gulvet blir stående gulv-uplights pekende oppover; høye lamper vinkles inn mot dansegulvet), og du kan overstyre rotasjon manuelt under *Flere valg*. Mangler WebGL, vises en tekst i stedet for et tomt felt.
 
-Før motoren har sendt en ramme, er strålene et rolig demobilde uten blink. Med `--output preview` følger farge, dimmer og pan/tilt `preview/0.1`, etter sikkerhetsporten. `--demo` legger den samme riggen i motoren. `--rig fil.mvr` åpner en lagret rigg. MVR lagres fra fanen Rigg når motoren kjører.
+Før motoren har sendt en ramme, er strålene et rolig demobilde uten blink. Med `--output preview` følger farge, dimmer, røyk og pan/tilt `preview/0.1`, etter sikkerhetsporten. `--rig fil.mvr` åpner et lagret oppsett. Oppsett (`.mvr`) åpnes og lagres fra Rigg-fanen når motoren kjører.
 
 Vinduet sier fra hvordan motoren startes når den ikke er tilkoblet.
 

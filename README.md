@@ -1,6 +1,6 @@
 # Nordlys Smart DMX-lysshow
 
-> Status: **fase 1–5** (3. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`. Spilleren leser den analysen, publiserer en hendelsestidslinje og kan mikse to eller flere dekk. Lysregissøren kjører scener mot forhåndsvisning, sACN eller Art-Net, og blander lyset under en låtovergang. Nettverks-DMX går gjennom en keeper som holder lyset hvis motoren dør. Skallet åpner på et 3D-rom med demorigg, også uten motor, og har MVR, automatiske roller og en simulator som følger DMX-forhåndsvisningen. Språket er engelsk, med norsk i innstillingene.
+> Status: **fase 1–5** (7. desember 2026). Offline-analyse kan kjøres med `nordlys-analyze`, og `--play` analyserer og spiller egne låter/mapper i stereo med lyd og lys i takt. Spilleren publiserer en hendelsestidslinje og kan mikse to eller flere dekk. Lysregissøren kompilerer 12 rollebaserte, romlig symmetriske scener med 6 bevegelsesfigurer og 16-bit pan/tilt mot forhåndsvisning, sACN eller Art-Net, med krasj-failsafe via egen keeper-prosess. Skallet er en mørk DJ-konsoll («Aurora Booth») med **Autopilot** og **Manuell DJ-modus**, avtakbar 3D-dansegulv-simulator (av / dokket / eget vindu) med volumetriske stråler, gulv-lysflekker og automatisk lampeorientering, samt MVR/GDTF/OFL. Språket er engelsk, med norsk bokmål i innstillingene.
 
 ## Visjon
 
@@ -41,19 +41,26 @@ Spilleren er hjernen: den analyserer musikken og mater lyset. DJ-en har bare noe
 
 Utviklingsplattform er Linux; koden skal være flerplattform fra dag én. Agentinstrukser står i [AGENTS.md](AGENTS.md).
 
-Monitoren og motoren startes hver for seg. I ett terminalvindu, med miljøet aktivt:
+Monitoren og motoren startes hver for seg. For et raskt demoshow uten lydkort, kjør i ett terminalvindu med miljøet aktivt:
 
 ```bash
 python -m nordlys_engine --serve --demo --backend null --output preview
 ```
 
-`--demo` lager en syntetisk WAV, kjører fase 1-analysen på den og laster resultatet. `--backend null` spiller uten lydkort. `--output preview` sender lysrammer til forhåndsvisningen, ikke til et nettverk. sACN og Art-Net skrus på med `--output sacn` eller `--output artnet`, og peker på `127.0.0.1` til du ber om noe annet. DJ-knappene og strobe-grensen står i [docs/LYS.md](docs/LYS.md). Deretter, i `app/`:
+For å spille **din egen musikk** (`.mp3`, `.flac`, `.wav`, `.ogg`) med ekte lyd i høyttalerne og live 3D-lysshow i takt, installer ekstra `audio` (`miniaudio`) og bruk `--play` på én låt eller en hel mappe:
+
+```bash
+python -m pip install -e "./engine[dev,audio]"
+python -m nordlys_engine --serve --play "/sti/til/musikk" --output preview
+```
+
+`--play` analyserer nye filer (og cacher dem i `library.sqlite`), laster demoriggen automatisk ved `--output preview` når ingen `--rig`/`--patch` er oppgitt, og spiller ekte stereo lyd via `miniaudio`. `--demo` lager en syntetisk WAV i stedet. sACN og Art-Net skrus på med `--output sacn` eller `--output artnet`, og peker på `127.0.0.1` til du ber om noe annet. DJ-knappene og strobe-grensen står i [docs/LYS.md](docs/LYS.md). Deretter, i `app/`:
 
 ```bash
 npm run dev
 ```
 
-Skallet kobler til `ws://127.0.0.1:8765`. Et annet WebSocket-endepunkt kan settes med `?ws=` i adressen.
+Skallet åpner på `http://localhost:1420` og kobler til `ws://127.0.0.1:8765`. Et annet WebSocket-endepunkt kan settes med `?ws=` i adressen, og `?window=stage` åpner ren 3D-scenevisning for ekstra skjerm eller projektor.
 
 ### Motor (Python 3.12)
 
@@ -69,7 +76,7 @@ Aktiver miljøet med `source .venv/bin/activate` på Linux og macOS, eller `.ven
 python -m pip install -e "./engine[dev]"
 ```
 
-CI installerer ikke ekstra `analysis`, `audio` eller `mix`. `mix` er pedalboard (Rubber Band) for time-stretch. Uten det brukes overlap-add. `analysis` trengs for ekte musikk (Beat This!, librosa, matplotlib, og Demucs hvis du vil ha stems). WAV kan analyseres uten det, med en enklere slagfølger. Slik du kjører det på en mappe, står i [docs/ANALYSE.md](docs/ANALYSE.md). CI spiller gjennom null-backend.
+CI installerer ikke ekstra `analysis`, `audio` eller `mix`. `audio` er `miniaudio` for lydkort-avspilling og innebygd dekoding av MP3/FLAC/WAV/OGG uten ffmpeg. `mix` er pedalboard (Rubber Band) for time-stretch. Uten det brukes overlap-add. `analysis` trengs for Beat This!, librosa, matplotlib og valgfri Demucs-stems. Uten `analysis` brukes den innebygde autokorrelasjons-slagfølgeren. Slik du kjører batch-analyse på en mappe, står i [docs/ANALYSE.md](docs/ANALYSE.md). CI spiller gjennom null-backend.
 
 ```bash
 python -m pip install -e "./engine[analysis]"
@@ -107,7 +114,7 @@ npm run tauri build -- --no-bundle
 
 ### Testbygg uten signering
 
-Python-motoren følger ikke med i disse filene. Det er fase 6. Filen er bare skallet: brukergrensesnittet og 3D-rommet med demoriggen. Når motoren ikke kjører, sier vinduet fra og viser kommandoen som starter den.
+Python-motoren følger ikke med i disse filene. Det er fase 6. Filen er bare skallet: DJ-konsollen og 3D-dansegulvet med demoriggen. Når motoren ikke kjører, sier vinduet fra og viser kommandoen som starter den.
 
 1. Åpne fanen **Actions** på GitHub.
 2. Velg arbeidsflyten **Desktop build**.

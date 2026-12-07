@@ -1,6 +1,6 @@
 # Veikart
 
-Sist oppdatert: 3. desember 2026. Mål: brukbar MVP raskt, og bygge det unike først. Anbefaling fra planleggingen: start med hendelsestidslinjen og analysen, fordi alt annet bygger på dem. Tidsanslag er bevisst utelatt (ikke avklart).
+Sist oppdatert: 7. desember 2026. Mål: brukbar MVP raskt, og bygge det unike først. Anbefaling fra planleggingen: start med hendelsestidslinjen og analysen, fordi alt annet bygger på dem. Tidsanslag er bevisst utelatt (ikke avklart).
 
 ## Fase 0: Repo og CI-skjelett
 **Mål:** tomt, men byggbart prosjekt på alle tre OS.
@@ -53,7 +53,7 @@ Sist oppdatert: 3. desember 2026. Mål: brukbar MVP raskt, og bygge det unike f�
 - Live lyssimulator drevet av `PreviewOutput` (samme DMX-utgang som lampene): stråler, farger, bevegelse og strobe. Hele show kan prøves med musikk uten maskinvare (også til undervisning).
 **Akseptkriterier:** rigg kan lagres/åpnes som MVR og leses av minst ett annet program `[?]`; kjente testrigger gir forventede advarsler; simulatoren følger DMX-data (stråle, farge, bevegelse, strobe) slik at et show kan kjøres med musikk uten fysisk utstyr.
 
-**Status 3. desember 2026:** Skallet åpner på et demorom (scene, truss, wash, moving heads, strobe) som kan ses uten motor. Lamper plasseres med tall og med TransformControls når WebGL finnes, får univers og adresse, og hentes fra et bibliotek. Biblioteket er de innebygde profilene pluss noen små Nordlys-eksempler i OFL-JSON og GDTF. OFL-korpuset følger ikke med. Roller settes automatisk ut fra evner og plassering, og kan overstyres. Kjente testrigger gir de ventede advarslene (symmetri, dekning, manglende front, manglende evner, overlapp). Rigg lagres og åpnes som MVR via `pymvr`. Samme fil leses tilbake av `pymvr`, biblioteket BlenderDMX bruker. Et eget program som Blender er ikke kjørt, så akseptpunktet om «minst ett annet program» står fortsatt som `[?]`. Forhåndsvisningen tegner stråle, farge, dimmer og pan/tilt fra `preview/0.1`, de samme bytene som går ut etter sikkerhetsporten. UI-språket er engelsk som standard, med norsk bokmål i innstillingene. Se [LYS.md](LYS.md).
+**Status 7. desember 2026:** Skallet er en «Aurora Booth» DJ-konsoll med bryter mellom Autopilot og Manuell DJ-modus (to dekk med jogghjul, 3-bånds mikser og parallelle bølgeformer) og avtakbar 3D-visning (Av / Dokket / Eget vindu `?window=stage`, ADR-036). 3D-planleggeren viser et fritt DJ-dansegulv uten påtvungne trosser, med volumetriske stråle-shadere, gulv-lysflekker, linseglød, røyktåke, ett-klikks auto-plassering og automatisk gulv-/tak-orientering ved flytting. Lysregissøren kompilerer 12 rollebaserte, romlig symmetriske scener med 6 bevegelsesfigurer og 16-bit pan/tilt (ADR-037). `--play` spiller egne lydfiler i stereo via `miniaudio` sammen med 3D-forhåndsvisningen. Biblioteket er de innebygde profilene pluss noen små Nordlys-eksempler i OFL-JSON og GDTF (OFL-korpuset følger ikke med). Roller settes automatisk og kan overstyres; kjente testrigger gir de ventede advarslene. Rigg lagres og åpnes som MVR via `pymvr`; ekstern åpning i f.eks. Blender er fortsatt `[?]`. UI-språket er engelsk som standard, med norsk bokmål i innstillingene. Se [LYS.md](LYS.md).
 
 ## Fase 6: Pakking og installasjonsfiler
 **Mål:** ett installerbart program per OS.
